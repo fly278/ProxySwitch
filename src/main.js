@@ -97,6 +97,16 @@ function createTray() {
   }
 }
 
+function syncTray() {
+  const enabled = store.get().settings.closeToTray !== false;
+  if (enabled) {
+    if (!tray) createTray();
+  } else if (tray) {
+    try { tray.destroy(); } catch (_) {}
+    tray = null;
+  }
+}
+
 function applyAutoLaunch(enabled) {
   if (!app.isPackaged) return;
   try {
@@ -194,7 +204,7 @@ function createWindow() {
     },
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
-  const startHidden = process.argv.includes('--hidden');
+  const startHidden = process.argv.includes('--hidden') && store.get().settings.closeToTray !== false;
   win.once('ready-to-show', () => {
     if (!isCapture && !isE2E && !startHidden) win.show();
   });
@@ -336,7 +346,10 @@ function registerIpc() {
       state.settings.autoLaunch = payload.autoLaunch;
       applyAutoLaunch(payload.autoLaunch);
     }
-    if (typeof payload.closeToTray === 'boolean') state.settings.closeToTray = payload.closeToTray;
+    if (typeof payload.closeToTray === 'boolean') {
+      state.settings.closeToTray = payload.closeToTray;
+      syncTray();
+    }
     store.save();
     updateTrayMenu();
     return { state: publicState() };
@@ -475,7 +488,7 @@ if (!gotLock && !isCapture && !isE2E) {
         });
       });
     } else {
-      createTray();
+      syncTray();
       applyAutoLaunch(store.get().settings.autoLaunch !== false);
       watcherTimer = setInterval(() => { engine.tick().catch(() => {}); }, 2500);
       setTimeout(() => { engine.tick().catch(() => {}); }, 800);

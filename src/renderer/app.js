@@ -154,6 +154,14 @@ function renderSidebar() {
     autoBtn.classList.toggle('on', on);
     autoBtn.setAttribute('aria-checked', String(on));
   }
+  const trayBtn = $('#closeToTraySwitch');
+  const trayOn = !(S.data.settings && S.data.settings.closeToTray === false);
+  if (trayBtn) {
+    trayBtn.classList.toggle('on', trayOn);
+    trayBtn.setAttribute('aria-checked', String(trayOn));
+  }
+  const trayHint = $('#trayHint');
+  if (trayHint) trayHint.textContent = t(trayOn ? 'tray.hint' : 'tray.hintOff');
   if (!st) {
     stateText.textContent = 'Clash Verge';
     meta.textContent = '';
@@ -389,6 +397,16 @@ function bindEvents() {
     else if (S.data.settings) S.data.settings.autoLaunch = next;
     renderSidebar();
     toast(t(next ? 'toast.autoLaunchOn' : 'toast.autoLaunchOff'), next ? 'success' : 'info');
+  });
+
+  $('#closeToTraySwitch').addEventListener('click', async () => {
+    const cur = !(S.data.settings && S.data.settings.closeToTray === false);
+    const next = !cur;
+    const res = await window.api.setSettings({ closeToTray: next });
+    if (res && res.state) S.data = res.state;
+    else if (S.data.settings) S.data.settings.closeToTray = next;
+    renderSidebar();
+    toast(t(next ? 'toast.closeToTrayOn' : 'toast.closeToTrayOff'), next ? 'success' : 'info');
   });
 
   $('#filterChips').addEventListener('click', (e) => {
