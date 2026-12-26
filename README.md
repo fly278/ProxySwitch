@@ -10,6 +10,10 @@
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D6.svg)
 ![Electron](https://img.shields.io/badge/Electron-45-47848F.svg)
 
+> **English** · ProxySwitch is a Windows desktop tool for [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev) that toggles proxy bypass **per app and per domain**: apps and websites that need the proxy keep using it, while apps and websites that work better direct stay direct. Rules are written to Clash Verge's global merge config, so they survive subscription changes. UI supports 简体中文 / English.
+
+如果这个项目对你有帮助，欢迎点个 ⭐ **Star** 支持一下，也欢迎提 Issue 反馈问题或建议。
+
 ## 前置准备（必看）
 
 使用 ProxySwitch 前，你需要准备两样东西：
