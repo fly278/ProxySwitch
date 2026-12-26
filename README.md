@@ -8,6 +8,44 @@
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D6.svg)
 ![Electron](https://img.shields.io/badge/Electron-45-47848F.svg)
 
+## 前置准备（必看）
+
+使用 ProxySwitch 前，你需要准备两样东西：
+
+### 1. Clash Verge Rev（必需，免费开源）
+
+ProxySwitch 依赖 Clash Verge Rev 的配置目录和 mihomo 内核，请先安装并运行它。
+
+- **官方下载（GitHub Releases）**：<https://github.com/clash-verge-rev/clash-verge-rev/releases/latest>
+- Windows 用户下载 `Clash.Verge_<版本>_x64-setup.exe`（当前最新 v2.6.0，约 58 MB）；如果系统缺少 WebView2 导致界面空白，可下载 `Clash.Verge_<版本>_x64_fixed_webview2-setup.exe`。
+- 安装后打开 Clash Verge，导入你的订阅并选择一个节点，确认代理可用。
+
+### 2. 代理订阅（自备）
+
+ProxySwitch 本身**不提供、不销售任何节点或订阅链接**，你需要有自己的 Clash 订阅（机场或自建）。
+
+**怎么选订阅**
+
+- 必须支持 **Clash / mihomo 订阅格式**（导入后是 YAML 配置）。
+- 看每 GB 单价，而不是只看总价；先月付试用，稳定后再考虑长期。
+- 常用地区（香港 / 日本 / 新加坡 / 美国）节点是否齐全，是否支持流媒体 / AI 服务。
+- 尽量选运营时间较长、口碑可查的服务商，避免一次性大额充值。
+
+**一次性（不限时 / 买断）订阅**
+
+- 特点：一次付费买一个流量包（如 100GB / 300GB），流量**不过期、用完为止**，不按月清零；适合用量少、偶尔用或作为备用线路。
+- 注意：单价通常比月付高；「永久」只代表流量不过期，不代表服务商永久运营，建议先小额试水。
+- 参考价格（2026 年 12 月检索，仅供参考）：月付入门约 ¥7–¥20 / 月；一次性不限时流量包约 ¥99–¥150 / 100GB，以商家页面为准。
+
+**第三方对比参考**（非本项目推荐，均为第三方站点，可能含推广链接，请自行判断风险）：
+
+- 机长X · 按量计费 / 不限时机场对比：<https://jichangx.blog/recommend/pay-as-you-go/>
+- 梯子网 · 性价比机场对比：<https://tiziwang.blog/best-value/>
+- 便宜机场推荐（月付 / 流量包对比）：<https://pianyijichang.net/pianyi-jichang-tuijian/>
+- 二毛 · 2026 年机场推荐与 VPN 评测：<https://www.ermao.net/posts/vpn/>
+
+> 以上仅为第三方信息汇总，本项目与任何订阅服务商无关联、无推广关系，也不对其稳定性、安全性或合法性作任何保证。
+
 ## 界面预览
 
 > 以下截图使用演示数据（示例程序与示例域名），不含任何个人信息。
@@ -49,7 +87,7 @@
 3. 解压到任意目录（例如 `D:\Apps\ProxySwitch`）。
 4. 双击运行 `ProxySwitch.exe` 即可，无需安装。
 
-> 系统要求：Windows 10 / 11（64 位），已安装并运行 [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev)（2.x 版本，使用 mihomo 内核）。
+> 系统要求：Windows 10 / 11（64 位），已安装并运行 [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev/releases/latest)（2.x 版本，使用 mihomo 内核），并自备可用的代理订阅——详见上方 [前置准备](#前置准备必看)。
 >
 > 首次运行会扫描本机软件，大约需要几秒钟；之后会使用缓存并自动刷新。
 
