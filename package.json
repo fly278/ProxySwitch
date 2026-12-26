@@ -1,0 +1,24 @@
+{
+  "name": "proxyswitch",
+  "productName": "ProxySwitch",
+  "version": "1.0.0",
+  "description": "Per-app and per-domain proxy bypass switch for Clash Verge (Windows)",
+  "main": "src/main.js",
+  "author": "fly278",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/fly278/ProxySwitch.git"
+  },
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-packager . ProxySwitch --platform=win32 --arch=x64 --out=dist --overwrite --icon=assets/icon.ico --asar"
+  },
+  "dependencies": {
+    "yaml": "^2.6.0"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "@electron/packager": "^18.3.6"
+  }
+}

@@ -1,0 +1,194 @@
+# ProxySwitch · 代理开关
+
+一个为 **Clash Verge (Rev)** 设计的 Windows 桌面小工具：**按软件、按网站**控制流量是否走代理。
+
+比如你开着全局代理刷抖音会卡、地区不对，只要在 ProxySwitch 里把「抖音」的开关打开，抖音就会**直连（豁免代理）**，其他软件照常走代理；也可以手动添加不走代理的网站域名。规则写在 Clash Verge 的**全局扩展配置**里，**换订阅、订阅自动更新都不会失效**。
+
+![License](https://img.shields.io/badge/license-MIT-blue.svg)
+![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D6.svg)
+![Electron](https://img.shields.io/badge/Electron-45-47848F.svg)
+
+## 界面预览
+
+> 以下截图使用演示数据（示例程序与示例域名），不含任何个人信息。
+
+**软件页 · 浅色 · 简体中文**
+
+![软件页 浅色 中文](docs/screenshots/apps-light-zh.png)
+
+**软件页 · 深色 · 简体中文**
+
+![软件页 深色 中文](docs/screenshots/apps-dark-zh.png)
+
+**软件页 · 深色 · English**
+
+![软件页 深色 English](docs/screenshots/apps-dark-en.png)
+
+**网站页 · 浅色 · 简体中文**
+
+![网站页 浅色 中文](docs/screenshots/sites-light-zh.png)
+
+## 功能特性
+
+- **自动扫描本机软件**：读取开始菜单快捷方式、注册表卸载项、正在运行的窗口程序和 App Paths，列出可执行程序并显示图标、进程名和路径。
+- **每个软件一个开关**：开启 = 该软件直连（豁免代理），关闭 = 走代理（默认）。
+- **手动添加程序**：软件页顶部点击「添加」，弹出文件资源管理器选择 `.exe`（支持多选），添加后自动设为直连并加入列表。
+- **网站豁免**：手动添加域名（`douyin.com`、`https://www.bilibili.com`、`*.example.com`、IP 均可），自动生成 `DOMAIN-SUFFIX` / `IP-CIDR` 直连规则，可单独开关或删除。
+- **两种路由模式**（侧边栏切换）：
+  - **全局 + 豁免**（默认）：除豁免项外全部走代理（`豁免项 → DIRECT`，其余 `MATCH,GLOBAL`），效果等同于全局模式，只是豁免项直连。
+  - **订阅规则 + 豁免**：保留订阅自带的分流规则，只把豁免项插到规则最前面。
+- **换订阅不失效**：规则写入 Clash Verge 的全局扩展配置 `profiles/Merge.yaml`，对所有订阅生效；程序每 2.5 秒自检，配置被 Clash Verge 重新生成或覆盖后会自动修复。
+- **界面**：浅色 / 深色 / 跟随系统，简体中文 / English，标题栏实时显示「豁免已生效 / 等待生效 / Clash Verge 未运行」。
+
+## 下载与安装
+
+### 方式一：直接下载（推荐）
+
+1. 打开 [Releases 页面](https://github.com/fly278/ProxySwitch/releases/latest)。
+2. 下载最新版本的 `ProxySwitch-v1.0.0-win-x64.zip`。
+3. 解压到任意目录（例如 `D:\Apps\ProxySwitch`）。
+4. 双击运行 `ProxySwitch.exe` 即可，无需安装。
+
+> 系统要求：Windows 10 / 11（64 位），已安装并运行 [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev)（2.x 版本，使用 mihomo 内核）。
+>
+> 首次运行会扫描本机软件，大约需要几秒钟；之后会使用缓存并自动刷新。
+
+### 方式二：从源码运行 / 构建
+
+需要 Node.js 18+：
+
+```bash
+git clone https://github.com/fly278/ProxySwitch.git
+cd ProxySwitch
+npm install
+npm start        # 开发运行
+npm run dist     # 打包到 dist/ProxySwitch-win32-x64
+```
+
+## 使用方法
+
+### 1. 给软件开关豁免
+
+1. 打开 ProxySwitch，在「软件」页找到目标软件（可用顶部搜索框按名称或进程名筛选）。
+2. 点击该行任意位置或右侧开关：开关变为绿色「直连」即表示该软件**不走代理**；关闭则恢复「走代理」。
+3. 状态栏会显示「豁免已生效」，Clash Verge 的规则会立即热重载，无需重启。
+
+### 2. 手动添加程序
+
+如果某个程序没被扫描到（例如绿色版、便携版）：
+
+1. 点击软件页顶部的「**+ 添加**」。
+2. 在弹出的文件资源管理器中选择程序的 `.exe`（可多选）。
+3. 选中的程序会自动加入列表并设为「直连」。
+
+### 3. 添加不走代理的网站
+
+1. 切换到「网站」页。
+2. 在输入框输入域名（例如 `douyin.com`）或直接粘贴网址（例如 `https://www.bilibili.com/video/xxx`），点击「添加」。
+3. 程序会自动提取域名并生成 `DOMAIN-SUFFIX,<域名>,DIRECT` 规则（IP 则生成 `IP-CIDR` 规则），对该域名及其子域名生效。
+4. 每个网站可以单独开关或删除。
+
+### 4. 选择路由模式
+
+侧边栏状态卡片中的「路由模式」：
+
+| 模式 | 效果 | 适用场景 |
+| --- | --- | --- |
+| **全局 + 豁免** | 除豁免项外，全部流量走代理（`豁免项 → DIRECT`，其余 `MATCH,GLOBAL`） | 平时用「全局」模式，只想让个别软件/网站直连 |
+| **订阅规则 + 豁免** | 保留订阅自带的分流规则，只把豁免项插到最前面 | 平时用「规则」模式，想额外豁免个别软件/网站 |
+
+> 为了让规则生效，程序会把 Clash 的运行模式切到「规则」模式（侧边栏会显示「规则 · 全局+豁免」或「规则 · 订阅规则+豁免」）。如果你在 Clash Verge 里手动切回「全局」，程序会在约 2.5 秒内自动切回规则模式，保证豁免继续有效。
+
+### 5. 主题与语言
+
+- 标题栏右侧可切换 **跟随系统 / 浅色 / 深色**。
+- 点击 **EN / 中文** 切换界面语言（简体中文 / English）。
+
+### 6. 状态与重新应用
+
+- 标题栏状态胶囊：**豁免已生效**（绿色）、**等待生效**（黄色）、**Clash Verge 未运行**（红色）。
+- 侧边栏状态卡片显示 Clash Verge 运行状态、当前模式、TUN 状态、豁免数量，以及「重新应用」按钮（手动强制重新写入并热重载）。
+- 如果 Clash Verge 没在运行，设置会先保存，等 Clash Verge 启动后自动生效。
+
+## 工作原理
+
+1. 程序状态保存在 `%APPDATA%\ProxySwitch\state.json`（豁免的软件、网站、路由模式、主题/语言等）。
+2. 每次开关变化或切换路由模式时：
+   - **全局 + 豁免**：把 `豁免项 + MATCH,GLOBAL` 写入 Clash Verge 的全局扩展配置 `%APPDATA%\io.github.clash-verge-rev.clash-verge-rev\profiles\Merge.yaml` 的 `rules` 字段；再读取 Clash Verge 生成的运行时配置 `clash-verge.yaml`，替换 `rules` 并设置 `mode: rule`，写入 `clash-verge-proxyswitch.yaml`，通过 mihomo 的命名管道 API（`\\.\pipe\verge-mihomo`）执行 `PUT /configs` 热重载。
+   - **订阅规则 + 豁免**：清掉 Merge.yaml 里程序写入的 `rules`（保留用户自己的规则），读取订阅规则（当前订阅 profile 或 `clash-verge.yaml`），把 `豁免项 + 订阅规则` 写入运行时配置并热重载。
+3. 后台每 2.5 秒自检一次：
+   - Clash Verge 重新生成配置（如切换 TUN、订阅自动更新）导致模式回到全局 → 自动切回规则模式；
+   - 规则丢失或被覆盖 → 重新写入并热重载；
+   - 「全局 + 豁免」下没有任何豁免项时 → 恢复原来的模式（全局）并移除程序写入的规则；
+   - 「订阅规则 + 豁免」下没有豁免项时 → 保持规则模式、使用订阅规则。
+4. 首次应用前会把原始的 `Merge.yaml` 和 `clash-verge.yaml` 备份到 `%APPDATA%\ProxySwitch\backup\`。
+
+### 规则示例
+
+```yaml
+# Merge.yaml（全局 + 豁免模式）
+rules:
+  - PROCESS-NAME,douyin.exe,DIRECT
+  - PROCESS-NAME,Weixin.exe,DIRECT
+  - DOMAIN-SUFFIX,douyin.com,DIRECT
+  - MATCH,GLOBAL
+```
+
+- `PROCESS-NAME,<进程名>,DIRECT`：按进程名匹配（不区分大小写），mihomo 在 Windows 上会按连接反查所属进程，系统代理模式和 TUN 模式都有效。
+- `DOMAIN-SUFFIX,<域名>,DIRECT`：匹配该域名及其所有子域名。
+- `MATCH,GLOBAL`：其余流量交给 `GLOBAL` 代理组，跟随你在 Clash Verge 里选的节点。
+
+## 常见问题
+
+**Q：支持哪些代理软件？**
+A：目前只支持 **Clash Verge Rev（mihomo 内核）**。它依赖 Clash Verge 的配置目录、mihomo 的规则语法（`PROCESS-NAME` / `DOMAIN-SUFFIX` / `MATCH,GLOBAL`）以及 mihomo 的命名管道控制 API。其他客户端（v2rayN、sing-box 等）配置格式和接口不同，暂不支持。
+
+**Q：为什么程序会把 Clash 切到「规则」模式？**
+A：mihomo 在「全局」模式下会忽略所有规则，豁免规则无法生效。程序切到规则模式，并用 `MATCH,GLOBAL` 兜底，效果和全局模式一致，只是豁免项直连。
+
+**Q：换了订阅会失效吗？**
+A：「全局 + 豁免」的规则写在全局 `Merge.yaml` 里，对所有订阅生效；「订阅规则 + 豁免」会在每次配置重载后自动把豁免项插到新订阅规则前面。订阅更新、切换订阅后程序都会自动重新应用。
+
+**Q：需要开启 TUN 模式吗？**
+A：不需要。系统代理模式下 `PROCESS-NAME` 规则同样有效（mihomo 会按本地连接反查进程）；开启 TUN 模式也可以正常工作。
+
+**Q：怎么完全卸载 / 恢复原状？**
+A：先把所有软件和网站的开关关掉（程序会自动恢复原来的模式并清理规则），然后退出程序，删除程序目录和 `%APPDATA%\ProxySwitch` 即可。如需手动恢复 Clash Verge 配置，可用 `%APPDATA%\ProxySwitch\backup\` 里的备份覆盖 `profiles\Merge.yaml` 和 `clash-verge.yaml`。
+
+**Q：程序会上传我的数据吗？**
+A：不会。程序完全本地运行，不联网、不收集任何信息；所有配置只保存在本机 `%APPDATA%\ProxySwitch\state.json`。
+
+**Q：为什么个别软件豁免后还是走了代理？**
+A：请确认该软件实际联网的进程名与列表中的一致（有些软件会由多个进程发起连接，例如浏览器内核、更新进程等）。可以在「软件」页用「+ 添加」把对应的 `.exe` 也加进来；另外确认 Clash Verge 正在运行且标题栏显示「豁免已生效」。
+
+## 项目结构
+
+```
+ProxySwitch/
+├─ src/
+│  ├─ main.js              # Electron 主进程（窗口、IPC、图标提取、定时器）
+│  ├─ preload.js           # 预加载脚本（contextBridge）
+│  ├─ lib/
+│  │  ├─ clash.js          # Clash Verge / mihomo 集成（Merge.yaml、运行时配置、命名管道 API）
+│  │  ├─ engine.js         # 应用 / 自愈 / 恢复逻辑
+│  │  ├─ scanner.js        # 软件扫描与过滤
+│  │  ├─ scan.ps1          # PowerShell 扫描脚本
+│  │  └─ store.js          # 状态持久化
+│  └─ renderer/            # 界面（HTML / CSS / i18n / JS）
+├─ assets/                 # 应用图标
+├─ scripts/                # 图标生成与开发测试脚本
+├─ docs/screenshots/       # 界面截图
+├─ package.json
+└─ LICENSE
+```
+
+## 技术栈
+
+- [Electron](https://www.electronjs.org/) 45（Windows x64）
+- [yaml](https://www.npmjs.com/package/yaml)（读写 Clash Verge 的 YAML 配置）
+- PowerShell（扫描本机软件）
+- mihomo 命名管道 API（`PUT /configs`、`PATCH /configs`、`GET /rules`、`GET /configs`）
+
+## 许可证
+
+[MIT](LICENSE)
