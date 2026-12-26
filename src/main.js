@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Tray, Menu, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { execFile } = require('child_process');
@@ -35,8 +35,78 @@ function demoStatusObj() {
 app.setPath('userData', path.join(store.APP_DIR, 'electron'));
 
 let win = null;
+let tray = null;
 let watcherTimer = null;
+let isQuitting = false;
+let balloonShown = false;
 const iconCache = new Map();
+
+const TRAY_TEXT = {
+  'zh-CN': {
+    show: '显示主窗口',
+    reapply: '重新应用规则',
+    quit: '退出',
+    tooltip: 'ProxySwitch · 代理开关',
+    balloonTitle: 'ProxySwitch 仍在后台运行',
+    balloon: '窗口已最小化到托盘，豁免规则继续生效。右键托盘图标可退出。',
+  },
+  en: {
+    show: 'Show window',
+    reapply: 'Reapply rules',
+    quit: 'Quit',
+    tooltip: 'ProxySwitch',
+    balloonTitle: 'ProxySwitch is still running',
+    balloon: 'Minimized to tray — bypass rules stay active. Right-click the tray icon to quit.',
+  },
+};
+
+function trayText() {
+  const lang = (store.get().settings && store.get().settings.lang) === 'en' ? 'en' : 'zh-CN';
+  return TRAY_TEXT[lang];
+}
+
+function showWindow() {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function updateTrayMenu() {
+  if (!tray) return;
+  const txt = trayText();
+  tray.setToolTip(txt.tooltip);
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: txt.show, click: () => showWindow() },
+    { label: txt.reapply, click: () => { engine.applyNow().catch(() => {}); } },
+    { type: 'separator' },
+    { label: txt.quit, click: () => { isQuitting = true; app.quit(); } },
+  ]));
+}
+
+function createTray() {
+  try {
+    const iconPath = path.join(__dirname, '..', 'assets', 'icon.ico');
+    const img = nativeImage.createFromPath(iconPath);
+    tray = new Tray(img.isEmpty() ? iconPath : img);
+    tray.on('click', () => showWindow());
+    tray.on('double-click', () => showWindow());
+    updateTrayMenu();
+  } catch (e) {
+    tray = null;
+  }
+}
+
+function applyAutoLaunch(enabled) {
+  if (!app.isPackaged) return;
+  try {
+    app.setLoginItemSettings({
+      openAtLogin: !!enabled,
+      path: process.execPath,
+      args: ['--hidden'],
+    });
+  } catch (e) {}
+}
 
 const engine = createEngine({
   disabled: isCapture,
@@ -124,8 +194,24 @@ function createWindow() {
     },
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  const startHidden = process.argv.includes('--hidden');
   win.once('ready-to-show', () => {
-    if (!isCapture && !isE2E) win.show();
+    if (!isCapture && !isE2E && !startHidden) win.show();
+  });
+  win.on('close', (e) => {
+    if (isQuitting || isCapture || isE2E) return;
+    const closeToTray = store.get().settings.closeToTray !== false;
+    if (closeToTray && tray) {
+      e.preventDefault();
+      win.hide();
+      if (!balloonShown) {
+        balloonShown = true;
+        try {
+          const txt = trayText();
+          tray.displayBalloon({ iconType: 'info', title: txt.balloonTitle, content: txt.balloon });
+        } catch (_) {}
+      }
+    }
   });
   win.on('closed', () => { win = null; });
 }
@@ -246,8 +332,19 @@ function registerIpc() {
     const state = store.get();
     if (payload.theme) state.settings.theme = payload.theme;
     if (payload.lang) state.settings.lang = payload.lang;
+    if (typeof payload.autoLaunch === 'boolean') {
+      state.settings.autoLaunch = payload.autoLaunch;
+      applyAutoLaunch(payload.autoLaunch);
+    }
+    if (typeof payload.closeToTray === 'boolean') state.settings.closeToTray = payload.closeToTray;
     store.save();
+    updateTrayMenu();
     return { state: publicState() };
+  });
+
+  ipcMain.handle('app:quit', async () => {
+    isQuitting = true;
+    app.quit();
   });
 
   ipcMain.handle('routing:setMode', async (_e, payload) => {
@@ -358,6 +455,8 @@ if (!gotLock && !isCapture && !isE2E) {
     }
   });
 
+  app.on('before-quit', () => { isQuitting = true; });
+
   app.whenReady().then(async () => {
     registerIpc();
     createWindow();
@@ -376,6 +475,8 @@ if (!gotLock && !isCapture && !isE2E) {
         });
       });
     } else {
+      createTray();
+      applyAutoLaunch(store.get().settings.autoLaunch !== false);
       watcherTimer = setInterval(() => { engine.tick().catch(() => {}); }, 2500);
       setTimeout(() => { engine.tick().catch(() => {}); }, 800);
     }

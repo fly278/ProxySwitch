@@ -11,7 +11,7 @@ function defaultState() {
     version: 1,
     exemptApps: [],
     domains: [],
-    settings: { theme: 'system', lang: 'zh-CN' },
+    settings: { theme: 'system', lang: 'zh-CN', autoLaunch: true, closeToTray: true },
     routingMode: 'global',
     originalMode: null,
     applied: false,

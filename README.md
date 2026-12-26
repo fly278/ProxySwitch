@@ -76,6 +76,7 @@ ProxySwitch 本身**不提供、不销售任何节点或订阅链接**，你需�
   - **全局 + 豁免**（默认）：除豁免项外全部走代理（`豁免项 → DIRECT`，其余 `MATCH,GLOBAL`），效果等同于全局模式，只是豁免项直连。
   - **订阅规则 + 豁免**：保留订阅自带的分流规则，只把豁免项插到规则最前面。
 - **换订阅不失效**：规则写入 Clash Verge 的全局扩展配置 `profiles/Merge.yaml`，对所有订阅生效；程序每 2.5 秒自检，配置被 Clash Verge 重新生成或覆盖后会自动修复。
+- **托盘常驻 + 开机自启**：关闭窗口时最小化到系统托盘继续在后台运行，豁免规则持续生效；默认开启「开机自启（后台常驻）」，开机后静默启动到托盘，不弹窗。右键托盘图标可显示主窗口、重新应用规则或彻底退出。
 - **界面**：浅色 / 深色 / 跟随系统，简体中文 / English，标题栏实时显示「豁免已生效 / 等待生效 / Clash Verge 未运行」。
 
 ## 下载与安装
@@ -83,9 +84,9 @@ ProxySwitch 本身**不提供、不销售任何节点或订阅链接**，你需�
 ### 方式一：直接下载（推荐）
 
 1. 打开 [Releases 页面](https://github.com/fly278/ProxySwitch/releases/latest)。
-2. 下载最新版本的 `ProxySwitch-v1.0.0-win-x64.zip`。
+2. 下载最新版本的 `ProxySwitch-v1.0.1-win-x64.zip`。
 3. 解压到任意目录（例如 `D:\Apps\ProxySwitch`）。
-4. 双击运行 `ProxySwitch.exe` 即可，无需安装。
+4. 双击运行 `ProxySwitch.exe` 即可，无需安装。关闭窗口后程序会留在系统托盘继续运行。
 
 > 系统要求：Windows 10 / 11（64 位），已安装并运行 [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev/releases/latest)（2.x 版本，使用 mihomo 内核），并自备可用的代理订阅——详见上方 [前置准备](#前置准备必看)。
 >
@@ -148,6 +149,13 @@ npm run dist     # 打包到 dist/ProxySwitch-win32-x64
 - 侧边栏状态卡片显示 Clash Verge 运行状态、当前模式、TUN 状态、豁免数量，以及「重新应用」按钮（手动强制重新写入并热重载）。
 - 如果 Clash Verge 没在运行，设置会先保存，等 Clash Verge 启动后自动生效。
 
+### 7. 托盘与开机自启
+
+- **关闭窗口 ≠ 退出**：点击窗口右上角的关闭按钮，程序会最小化到系统托盘（任务栏右下角图标）继续在后台运行，豁免规则持续生效。首次最小化时会弹出一次气泡提示。
+- **开机自启（后台常驻）**：侧边栏状态卡片中的开关，**默认开启**。开启后程序会写入当前用户的启动项（`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`），开机登录后以 `--hidden` 参数静默启动到托盘，不弹出窗口。
+- **托盘菜单**：左键单击托盘图标显示主窗口；右键可选择「显示主窗口 / 重新应用规则 / 退出」。
+- **彻底退出**：在托盘图标右键菜单点击「退出」（或在任务管理器中结束进程）。退出后已经写入 Clash 的豁免规则仍然保留并继续生效，但程序不再在后台自检修复；Clash Verge 重启、切换 TUN、更新订阅或电脑重启后，需要程序再次运行才能自动恢复规则。
+
 ## 工作原理
 
 1. 程序状态保存在 `%APPDATA%\ProxySwitch\state.json`（豁免的软件、网站、路由模式、主题/语言等）。
@@ -160,6 +168,7 @@ npm run dist     # 打包到 dist/ProxySwitch-win32-x64
    - 「全局 + 豁免」下没有任何豁免项时 → 恢复原来的模式（全局）并移除程序写入的规则；
    - 「订阅规则 + 豁免」下没有豁免项时 → 保持规则模式、使用订阅规则。
 4. 首次应用前会把原始的 `Merge.yaml` 和 `clash-verge.yaml` 备份到 `%APPDATA%\ProxySwitch\backup\`。
+5. 关闭窗口时程序隐藏到系统托盘继续运行；开启「开机自启」后会在 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 写入启动项（`ProxySwitch.exe --hidden`），开机后静默启动到托盘。
 
 ### 规则示例
 
@@ -190,8 +199,11 @@ A：「全局 + 豁免」的规则写在全局 `Merge.yaml` 里，对所有订�
 **Q：需要开启 TUN 模式吗？**
 A：不需要。系统代理模式下 `PROCESS-NAME` 规则同样有效（mihomo 会按本地连接反查进程）；开启 TUN 模式也可以正常工作。
 
+**Q：关闭窗口或退出程序后，豁免还会生效吗？**
+A：关闭窗口不会退出程序——它会留在系统托盘继续后台运行，豁免规则持续生效并自动修复。只有通过托盘菜单「退出」或结束进程才是真正退出：已经写入 Clash 的规则仍保留在 mihomo 内存和 `Merge.yaml` 中，豁免继续有效；但后台自检停止，Clash Verge 重启、切换 TUN、更新订阅或电脑重启后规则可能被重置，需要重新运行 ProxySwitch。开启「开机自启（后台常驻）」（默认开启）后，开机即自动在后台运行，无需手动打开。
+
 **Q：怎么完全卸载 / 恢复原状？**
-A：先把所有软件和网站的开关关掉（程序会自动恢复原来的模式并清理规则），然后退出程序，删除程序目录和 `%APPDATA%\ProxySwitch` 即可。如需手动恢复 Clash Verge 配置，可用 `%APPDATA%\ProxySwitch\backup\` 里的备份覆盖 `profiles\Merge.yaml` 和 `clash-verge.yaml`。
+A：先把所有软件和网站的开关关掉（程序会自动恢复原来的模式并清理规则），在侧边栏关闭「开机自启（后台常驻）」（或删除注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 下的 `electron.app.ProxySwitch` 项），然后从托盘菜单退出程序，删除程序目录和 `%APPDATA%\ProxySwitch` 即可。如需手动恢复 Clash Verge 配置，可用 `%APPDATA%\ProxySwitch\backup\` 里的备份覆盖 `profiles\Merge.yaml` 和 `clash-verge.yaml`。
 
 **Q：程序会上传我的数据吗？**
 A：不会。程序完全本地运行，不联网、不收集任何信息；所有配置只保存在本机 `%APPDATA%\ProxySwitch\state.json`。
@@ -204,7 +216,7 @@ A：请确认该软件实际联网的进程名与列表中的一致（有些软�
 ```
 ProxySwitch/
 ├─ src/
-│  ├─ main.js              # Electron 主进程（窗口、IPC、图标提取、定时器）
+│  ├─ main.js              # Electron 主进程（窗口、托盘、开机自启、IPC、图标提取、定时器）
 │  ├─ preload.js           # 预加载脚本（contextBridge）
 │  ├─ lib/
 │  │  ├─ clash.js          # Clash Verge / mihomo 集成（Merge.yaml、运行时配置、命名管道 API）

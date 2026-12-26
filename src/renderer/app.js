@@ -148,6 +148,12 @@ function renderSidebar() {
   $$('#routingSwitch button').forEach((b) => b.classList.toggle('active', b.dataset.routing === routingMode));
   const hint = $('#routingHint');
   if (hint) hint.textContent = t(routingMode === 'rule' ? 'routing.ruleHint' : 'routing.globalHint');
+  const autoBtn = $('#autoLaunchSwitch');
+  if (autoBtn) {
+    const on = !(S.data.settings && S.data.settings.autoLaunch === false);
+    autoBtn.classList.toggle('on', on);
+    autoBtn.setAttribute('aria-checked', String(on));
+  }
   if (!st) {
     stateText.textContent = 'Clash Verge';
     meta.textContent = '';
@@ -373,6 +379,16 @@ function bindEvents() {
     if (res.ok) toast(t('toast.routingChanged', { mode: t(mode === 'rule' ? 'routing.rule' : 'routing.global') }), 'success');
     else if (res.reason === 'clash-not-running') toast(t('toast.savedOffline'), 'info');
     else toast(t('toast.failed', { msg: res.reason || '' }), 'error');
+  });
+
+  $('#autoLaunchSwitch').addEventListener('click', async () => {
+    const cur = !(S.data.settings && S.data.settings.autoLaunch === false);
+    const next = !cur;
+    const res = await window.api.setSettings({ autoLaunch: next });
+    if (res && res.state) S.data = res.state;
+    else if (S.data.settings) S.data.settings.autoLaunch = next;
+    renderSidebar();
+    toast(t(next ? 'toast.autoLaunchOn' : 'toast.autoLaunchOff'), next ? 'success' : 'info');
   });
 
   $('#filterChips').addEventListener('click', (e) => {
