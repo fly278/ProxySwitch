@@ -233,6 +233,16 @@ A：Clash Verge 2.6.0 起改用服务模式运行 mihomo，命名管道名变成
 **Q：豁免软件偶尔会卡一下 / 偶尔短暂走代理？**
 A：Clash Verge 更新订阅或重新应用配置时会重载 mihomo，所有连接会短暂中断；重载后 Clash Verge 会按自己的 `config.yaml` 恢复「全局」模式，ProxySwitch 需要再切回「规则」模式。v1.0.2 起会监听 Clash Verge 配置文件变化，重载后约 0.3 秒内切回规则模式（之前最长 2.5 秒）。也可以在 Clash Verge 里把订阅自动更新间隔调长（如 1440 分钟）来减少重载次数。
 
+## 更新日志
+
+所有版本的历史记录见 [CHANGELOG.md](CHANGELOG.md)，每个版本的安装包都保留在 [Releases](https://github.com/fly278/ProxySwitch/releases) 页面（新版本只新增、不覆盖旧版本）。
+
+| 版本 | 日期 | 主要内容 |
+| --- | --- | --- |
+| [v1.0.2](https://github.com/fly278/ProxySwitch/releases/tag/v1.0.2) | 2026-12-27 | 适配 Clash Verge 2.6.0、关联进程自动豁免、配置重载后快速切回规则模式 |
+| [v1.0.1](https://github.com/fly278/ProxySwitch/releases/tag/v1.0.1) | 2026-12-26 | 关闭窗口最小化到托盘、开机自启（后台常驻） |
+| [v1.0.0](https://github.com/fly278/ProxySwitch/releases/tag/v1.0.0) | 2026-12-26 | 首个公开版本：按软件 / 按网站代理开关 |
+
 ## 项目结构
 
 ```
@@ -250,6 +260,7 @@ ProxySwitch/
 ├─ assets/                 # 应用图标
 ├─ scripts/                # 图标生成与开发测试脚本
 ├─ docs/screenshots/       # 界面截图
+├─ CHANGELOG.md            # 更新日志（所有版本的新增 / 变更 / 修复）
 ├─ package.json
 └─ LICENSE
 ```
