@@ -64,6 +64,7 @@ function createEngine({ onStatus, onApplyResult, disabled = false } = {}) {
       if (routingMode === 'global') {
         if (hasEx) {
           clash.writeMergeRules(state);
+          store.save();
           await clash.applyRuntime(state, prevMergeRules);
           state.applied = true;
         } else {
@@ -82,6 +83,7 @@ function createEngine({ onStatus, onApplyResult, disabled = false } = {}) {
         }
       } else {
         clash.writeMergeRules(state);
+        store.save();
         await clash.applyRuntime(state, prevMergeRules || state.lastMode1Rules);
         state.applied = true;
       }

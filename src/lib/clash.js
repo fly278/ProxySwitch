@@ -11,7 +11,9 @@ const CLASH_DIR = path.join(process.env.APPDATA || '', 'io.github.clash-verge-re
 const PROFILES_DIR = path.join(CLASH_DIR, 'profiles');
 const MERGE_FILE = path.join(PROFILES_DIR, 'Merge.yaml');
 const RUNTIME_FILE = path.join(CLASH_DIR, 'clash-verge.yaml');
+const CONFIG_FILE = path.join(CLASH_DIR, 'config.yaml');
 const OUR_RUNTIME_FILE = path.join(CLASH_DIR, 'clash-verge-proxyswitch.yaml');
+const DEFAULT_PIPE = '\\\\.\\pipe\\verge-mihomo';
 const BACKUP_DIR = path.join(process.env.PROXYSWITCH_DATA_DIR || path.join(process.env.APPDATA || '', 'ProxySwitch'), 'backup');
 const BACKUP_RUNTIME = path.join(BACKUP_DIR, 'clash-verge.orig.yaml');
 const BACKUP_MERGE = path.join(BACKUP_DIR, 'Merge.orig.yaml');
@@ -22,19 +24,49 @@ function clashDirExists() {
   return fs.existsSync(CLASH_DIR);
 }
 
-function readRuntimeMeta() {
+function readMetaFrom(file) {
   try {
-    const doc = YAML.parse(fs.readFileSync(RUNTIME_FILE, 'utf8')) || {};
+    const doc = YAML.parse(fs.readFileSync(file, 'utf8')) || {};
     return {
       secret: typeof doc.secret === 'string' ? doc.secret : '',
       controller: typeof doc['external-controller'] === 'string' ? doc['external-controller'] : '',
       pipe: typeof doc['external-controller-pipe'] === 'string' && doc['external-controller-pipe']
         ? doc['external-controller-pipe']
-        : '\\\\.\\pipe\\verge-mihomo',
+        : '',
     };
   } catch (e) {
-    return { secret: '', controller: '', pipe: '\\\\.\\pipe\\verge-mihomo' };
+    return { secret: '', controller: '', pipe: '' };
   }
+}
+
+function listMihomoPipes() {
+  try {
+    return fs.readdirSync('\\\\.\\pipe\\')
+      .filter((name) => /^verge-mihomo/i.test(name))
+      .map((name) => '\\\\.\\pipe\\' + name);
+  } catch (e) {
+    return [];
+  }
+}
+
+function readRuntimeMeta() {
+  const cfg = readMetaFrom(CONFIG_FILE);
+  const rt = readMetaFrom(RUNTIME_FILE);
+  const secret = rt.secret || cfg.secret || '';
+  const controller = cfg.controller || rt.controller || '';
+  const existing = listMihomoPipes();
+  const existingLower = existing.map((p) => p.toLowerCase());
+  const pipes = [];
+  for (const p of [cfg.pipe, rt.pipe]) {
+    if (p && existingLower.includes(p.toLowerCase()) && !pipes.some((x) => x.toLowerCase() === p.toLowerCase())) {
+      pipes.push(p);
+    }
+  }
+  for (const p of existing) {
+    if (!pipes.some((x) => x.toLowerCase() === p.toLowerCase())) pipes.push(p);
+  }
+  if (!pipes.length) pipes.push(cfg.pipe || rt.pipe || DEFAULT_PIPE);
+  return { secret, controller, pipe: pipes[0], pipes };
 }
 
 function parseHttpResponse(buf) {
@@ -120,19 +152,37 @@ function tcpRequest(controller, method, apiPath, headers, bodyStr) {
   });
 }
 
-async function apiRequest(method, apiPath, body) {
-  const meta = readRuntimeMeta();
-  const headers = {};
-  if (meta.secret) headers.Authorization = `Bearer ${meta.secret}`;
-  const bodyStr = body === undefined ? '' : JSON.stringify(body);
-  const res = meta.controller
-    ? await tcpRequest(meta.controller, method, apiPath, headers, bodyStr)
-    : await pipeRequest(meta.pipe, method, apiPath, headers, bodyStr);
+function parseApiResponse(res, method, apiPath) {
   if (res.status < 200 || res.status >= 300) {
     throw new Error(`mihomo API ${method} ${apiPath} -> HTTP ${res.status}: ${res.body.slice(0, 200)}`);
   }
   if (!res.body) return null;
   try { return JSON.parse(res.body); } catch (e) { return res.body; }
+}
+
+async function apiRequest(method, apiPath, body) {
+  const meta = readRuntimeMeta();
+  const headers = {};
+  if (meta.secret) headers.Authorization = `Bearer ${meta.secret}`;
+  const bodyStr = body === undefined ? '' : JSON.stringify(body);
+  let lastErr = null;
+  for (const pipe of meta.pipes) {
+    try {
+      const res = await pipeRequest(pipe, method, apiPath, headers, bodyStr);
+      return parseApiResponse(res, method, apiPath);
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  if (meta.controller) {
+    try {
+      const res = await tcpRequest(meta.controller, method, apiPath, headers, bodyStr);
+      return parseApiResponse(res, method, apiPath);
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr || new Error('mihomo API unavailable');
 }
 
 async function getStatus() {
@@ -239,7 +289,11 @@ function writeMergeRules(state) {
   const doc = readMergeDoc();
   const currentRules = Array.isArray(doc.rules) ? doc.rules : null;
   const lastWritten = Array.isArray(state.lastWrittenRules) ? state.lastWrittenRules : null;
-  const sameAsOurs = currentRules && lastWritten && JSON.stringify(currentRules) === JSON.stringify(lastWritten);
+  const expected = expectedMergeRules(state);
+  const sameAsOurs = currentRules && (
+    (lastWritten && JSON.stringify(currentRules) === JSON.stringify(lastWritten)) ||
+    (expected && JSON.stringify(currentRules) === JSON.stringify(expected))
+  );
   if (currentRules && currentRules.length && !sameAsOurs) {
     state.preservedMergeRules = currentRules;
   }
@@ -324,6 +378,12 @@ function expectedRuleCount(state) {
   return top.length;
 }
 
+function pinControllerPipe(doc) {
+  const meta = readRuntimeMeta();
+  if (meta.pipe) doc['external-controller-pipe'] = meta.pipe;
+  return doc;
+}
+
 async function applyRuntime(state, prevMergeRules) {
   const text = fs.readFileSync(RUNTIME_FILE, 'utf8');
   const doc = YAML.parse(text) || {};
@@ -336,16 +396,21 @@ async function applyRuntime(state, prevMergeRules) {
     doc.rules = expectedTopRules(state);
   }
   doc.mode = 'rule';
-  fs.writeFileSync(OUR_RUNTIME_FILE, '# Generated by ProxySwitch from clash-verge.yaml\n' + YAML.stringify(doc), 'utf8');
-  await apiRequest('PUT', '/configs?force=true', { path: OUR_RUNTIME_FILE });
+  pinControllerPipe(doc);
+  const text2 = '# Generated by ProxySwitch from clash-verge.yaml\n' + YAML.stringify(doc);
+  fs.writeFileSync(OUR_RUNTIME_FILE, text2, 'utf8');
+  await apiRequest('PUT', '/configs?force=true', { payload: text2 });
   await apiRequest('PATCH', '/configs', { mode: 'rule' });
   state.lastRuntimeRules = doc.rules;
 }
 
 async function restoreRuntimeFromBackup() {
   if (!fs.existsSync(BACKUP_RUNTIME)) return;
-  fs.copyFileSync(BACKUP_RUNTIME, OUR_RUNTIME_FILE);
-  await apiRequest('PUT', '/configs?force=true', { path: OUR_RUNTIME_FILE });
+  const doc = YAML.parse(fs.readFileSync(BACKUP_RUNTIME, 'utf8')) || {};
+  pinControllerPipe(doc);
+  const text = YAML.stringify(doc);
+  fs.writeFileSync(OUR_RUNTIME_FILE, text, 'utf8');
+  await apiRequest('PUT', '/configs?force=true', { payload: text });
 }
 
 function ruleTypeOf(rule) {
@@ -384,11 +449,14 @@ module.exports = {
   CLASH_DIR,
   MERGE_FILE,
   RUNTIME_FILE,
+  CONFIG_FILE,
   OUR_RUNTIME_FILE,
   BACKUP_DIR,
   clashDirExists,
   apiRequest,
   getStatus,
+  readRuntimeMeta,
+  listMihomoPipes,
   normalizeDomain,
   domainRule,
   buildExemptionRules,

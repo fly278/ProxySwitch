@@ -37,6 +37,8 @@ app.setPath('userData', path.join(store.APP_DIR, 'electron'));
 let win = null;
 let tray = null;
 let watcherTimer = null;
+let clashWatcher = null;
+let clashWatchTimer = null;
 let isQuitting = false;
 let balloonShown = false;
 const iconCache = new Map();
@@ -116,6 +118,88 @@ function applyAutoLaunch(enabled) {
       args: ['--hidden'],
     });
   } catch (e) {}
+}
+
+function startClashWatch() {
+  if (clashWatcher) return;
+  try {
+    clashWatcher = fs.watch(clash.CLASH_DIR, (_event, filename) => {
+      const f = String(filename || '').toLowerCase();
+      if (f !== 'clash-verge.yaml' && f !== 'config.yaml') return;
+      if (clashWatchTimer) clearTimeout(clashWatchTimer);
+      clashWatchTimer = setTimeout(() => {
+        clashWatchTimer = null;
+        engine.tick().catch(() => {});
+      }, 250);
+    });
+    clashWatcher.on('error', () => {});
+  } catch (e) {
+    clashWatcher = null;
+  }
+}
+
+function listRunningProcessPaths() {
+  return new Promise((resolve) => {
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-Command', "Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path } | ForEach-Object { $_.Path }"],
+      { windowsHide: true, timeout: 8000 },
+      (err, stdout) => {
+        if (err) return resolve([]);
+        resolve(String(stdout || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean));
+      }
+    );
+  });
+}
+
+async function findRelatedProcesses(exePath) {
+  try {
+    if (!exePath) return [];
+    const dir = path.dirname(exePath);
+    const base = path.basename(exePath).replace(/\.exe$/i, '').toLowerCase();
+    if (!dir || !base) return [];
+    const dirLower = (dir.endsWith('\\') ? dir : dir + '\\').toLowerCase();
+    const selfExe = path.basename(exePath).toLowerCase();
+    const paths = await listRunningProcessPaths();
+    const seen = new Set();
+    const out = [];
+    for (const p of paths) {
+      const pl = p.toLowerCase();
+      if (!pl.startsWith(dirLower)) continue;
+      const exe = path.basename(p);
+      const exeLower = exe.toLowerCase();
+      if (exeLower === selfExe) continue;
+      if (!exeLower.startsWith(base)) continue;
+      if (scanner.isExcludedExe(exe)) continue;
+      if (seen.has(exeLower)) continue;
+      seen.add(exeLower);
+      out.push({ exe, path: p });
+    }
+    return out;
+  } catch (e) {
+    return [];
+  }
+}
+
+async function addRelatedProcesses(state, parentExe, exePath) {
+  const related = [];
+  if (!exePath) return related;
+  const found = await findRelatedProcesses(exePath);
+  for (const r of found) {
+    const key = r.exe.toLowerCase();
+    const existing = (state.exemptApps || []).find((a) => String(a.exe || '').toLowerCase() === key);
+    if (existing) continue;
+    const name = (await getExeName(r.path)) || r.exe.replace(/\.exe$/i, '');
+    state.exemptApps.push({ exe: r.exe, name, path: r.path, autoFor: parentExe.toLowerCase() });
+    const apps = state.scanCache && Array.isArray(state.scanCache.apps) ? state.scanCache.apps : [];
+    const exists = apps.some((a) => String(a.exe || '').toLowerCase() === key || String(a.path || '').toLowerCase() === r.path.toLowerCase());
+    if (!exists) {
+      apps.push({ exe: r.exe, name, path: r.path, running: true });
+      state.scanCache = { timestamp: state.scanCache ? state.scanCache.timestamp : Date.now(), apps };
+    }
+    related.push({ exe: r.exe, name, path: r.path });
+  }
+  return related;
 }
 
 const engine = createEngine({
@@ -254,12 +338,16 @@ function registerIpc() {
     if (!exe) return { state: publicState(), status: await engine.computeStatus() };
     const key = exe.toLowerCase();
     state.exemptApps = (state.exemptApps || []).filter((a) => String(a.exe || '').toLowerCase() !== key);
+    let related = [];
     if (payload.exempt) {
       state.exemptApps.push({ exe, name: payload.name || exe.replace(/\.exe$/i, ''), path: payload.path || '' });
+      related = await addRelatedProcesses(state, exe, payload.path || '');
+    } else {
+      state.exemptApps = (state.exemptApps || []).filter((a) => String(a.autoFor || '').toLowerCase() !== key);
     }
     store.save();
     engine.scheduleApply();
-    return { state: publicState(), status: await engine.computeStatus() };
+    return { state: publicState(), status: await engine.computeStatus(), related };
   });
 
   ipcMain.handle('app:pickExe', async () => {
@@ -295,6 +383,8 @@ function registerIpc() {
         state.scanCache = { timestamp: state.scanCache ? state.scanCache.timestamp : Date.now(), apps };
       }
       added.push({ exe, name, path: p });
+      const related = await addRelatedProcesses(state, exe, p);
+      for (const r of related) added.push({ ...r, related: true });
     }
     if (!added.length) return { ok: false, canceled: true };
     store.save();
@@ -490,6 +580,7 @@ if (!gotLock && !isCapture && !isE2E) {
     } else {
       syncTray();
       applyAutoLaunch(store.get().settings.autoLaunch !== false);
+      startClashWatch();
       watcherTimer = setInterval(() => { engine.tick().catch(() => {}); }, 2500);
       setTimeout(() => { engine.tick().catch(() => {}); }, 800);
     }

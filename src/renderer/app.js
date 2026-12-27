@@ -289,6 +289,9 @@ async function toggleApp(exe) {
   const res = await window.api.setExempt({ exe: app.exe, name: app.name, path: app.path, exempt });
   applyServerState(res);
   render();
+  if (exempt && res && Array.isArray(res.related) && res.related.length) {
+    toast(t('apps.relatedAdded', { count: res.related.length }), 'info');
+  }
 }
 
 async function pickExe() {

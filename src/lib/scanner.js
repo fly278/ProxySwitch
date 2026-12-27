@@ -190,4 +190,4 @@ function buildAppList(raw) {
   return apps;
 }
 
-module.exports = { scanApps, buildAppList };
+module.exports = { scanApps, buildAppList, isExcludedExe };

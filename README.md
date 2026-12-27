@@ -77,11 +77,13 @@ ProxySwitch 本身**不提供、不销售任何节点或订阅链接**，你需�
 - **自动扫描本机软件**：读取开始菜单快捷方式、注册表卸载项、正在运行的窗口程序和 App Paths，列出可执行程序并显示图标、进程名和路径。
 - **每个软件一个开关**：开启 = 该软件直连（豁免代理），关闭 = 走代理（默认）。
 - **手动添加程序**：软件页顶部点击「添加」，弹出文件资源管理器选择 `.exe`（支持多选），添加后自动设为直连并加入列表。
+- **关联进程自动豁免**：豁免某个软件时，自动把同目录下正在运行的关联进程一起豁免（例如抖音的 `douyin_tray.exe`、`douyin_guard.exe`，微信的 `WeixinExt.exe`），关闭豁免时一并移除，避免「主程序直连了、托盘/后台进程还在走代理」。
 - **网站豁免**：手动添加域名（`douyin.com`、`https://www.bilibili.com`、`*.example.com`、IP 均可），自动生成 `DOMAIN-SUFFIX` / `IP-CIDR` 直连规则，可单独开关或删除。
 - **两种路由模式**（侧边栏切换）：
   - **全局 + 豁免**（默认）：除豁免项外全部走代理（`豁免项 → DIRECT`，其余 `MATCH,GLOBAL`），效果等同于全局模式，只是豁免项直连。
   - **订阅规则 + 豁免**：保留订阅自带的分流规则，只把豁免项插到规则最前面。
-- **换订阅不失效**：规则写入 Clash Verge 的全局扩展配置 `profiles/Merge.yaml`，对所有订阅生效；程序每 2.5 秒自检，配置被 Clash Verge 重新生成或覆盖后会自动修复。
+- **换订阅不失效**：规则写入 Clash Verge 的全局扩展配置 `profiles/Merge.yaml`，对所有订阅生效；程序每 2.5 秒自检并监听 Clash Verge 配置变化，配置被重新生成或覆盖后约 0.3 秒内自动修复。
+- **兼容 Clash Verge 2.6.0**：自动发现 Clash Verge 服务模式/侧载模式的 mihomo 命名管道（如 `\\.\pipe\verge-mihomo-production-<hash>`），并通过配置内容热重载，不受新版服务模式路径限制影响。
 - **托盘常驻 + 开机自启**：侧边栏可分别开关「关闭窗口时最小化到托盘」和「开机自启（后台常驻）」（均默认开启）。关闭窗口后程序留在系统托盘继续在后台运行，豁免规则持续生效；开机后静默启动到托盘，不弹窗。右键托盘图标可显示主窗口、重新应用规则或彻底退出。
 - **界面**：浅色 / 深色 / 跟随系统，简体中文 / English，标题栏实时显示「豁免已生效 / 等待生效 / Clash Verge 未运行」。
 
@@ -90,7 +92,7 @@ ProxySwitch 本身**不提供、不销售任何节点或订阅链接**，你需�
 ### 方式一：直接下载（推荐）
 
 1. 打开 [Releases 页面](https://github.com/fly278/ProxySwitch/releases/latest)。
-2. 下载最新版本的 `ProxySwitch-v1.0.1-win-x64.zip`。
+2. 下载最新版本的 `ProxySwitch-v1.0.2-win-x64.zip`。
 3. 解压到任意目录（例如 `D:\Apps\ProxySwitch`）。
 4. 双击运行 `ProxySwitch.exe` 即可，无需安装。关闭窗口后程序会留在系统托盘继续运行。
 
@@ -117,6 +119,7 @@ npm run dist     # 打包到 dist/ProxySwitch-win32-x64
 1. 打开 ProxySwitch，在「软件」页找到目标软件（可用顶部搜索框按名称或进程名筛选）。
 2. 点击该行任意位置或右侧开关：开关变为绿色「直连」即表示该软件**不走代理**；关闭则恢复「走代理」。
 3. 状态栏会显示「豁免已生效」，Clash Verge 的规则会立即热重载，无需重启。
+4. 如果该软件有同目录下正在运行的关联进程（例如抖音的 `douyin_tray.exe`、`douyin_guard.exe`），会一并自动豁免并提示「已同时豁免 N 个关联进程」；关闭该软件豁免时，这些自动添加的关联进程也会一并移除。
 
 ### 2. 手动添加程序
 
@@ -124,7 +127,7 @@ npm run dist     # 打包到 dist/ProxySwitch-win32-x64
 
 1. 点击软件页顶部的「**+ 添加**」。
 2. 在弹出的文件资源管理器中选择程序的 `.exe`（可多选）。
-3. 选中的程序会自动加入列表并设为「直连」。
+3. 选中的程序会自动加入列表并设为「直连」；同目录下正在运行的关联进程也会一并加入豁免。
 
 ### 3. 添加不走代理的网站
 
@@ -172,9 +175,10 @@ npm run dist     # 打包到 dist/ProxySwitch-win32-x64
 
 1. 程序状态保存在 `%APPDATA%\ProxySwitch\state.json`（豁免的软件、网站、路由模式、主题/语言等）。
 2. 每次开关变化或切换路由模式时：
-   - **全局 + 豁免**：把 `豁免项 + MATCH,GLOBAL` 写入 Clash Verge 的全局扩展配置 `%APPDATA%\io.github.clash-verge-rev.clash-verge-rev\profiles\Merge.yaml` 的 `rules` 字段；再读取 Clash Verge 生成的运行时配置 `clash-verge.yaml`，替换 `rules` 并设置 `mode: rule`，写入 `clash-verge-proxyswitch.yaml`，通过 mihomo 的命名管道 API（`\\.\pipe\verge-mihomo`）执行 `PUT /configs` 热重载。
+   - **全局 + 豁免**：把 `豁免项 + MATCH,GLOBAL` 写入 Clash Verge 的全局扩展配置 `%APPDATA%\io.github.clash-verge-rev.clash-verge-rev\profiles\Merge.yaml` 的 `rules` 字段；再读取 Clash Verge 生成的运行时配置 `clash-verge.yaml`，替换 `rules` 并设置 `mode: rule`，写入 `clash-verge-proxyswitch.yaml`，通过 mihomo 的命名管道 API 执行 `PUT /configs`（以配置内容 payload 热重载，兼容 Clash Verge 2.6.0 服务模式的路径限制）。
    - **订阅规则 + 豁免**：清掉 Merge.yaml 里程序写入的 `rules`（保留用户自己的规则），读取订阅规则（当前订阅 profile 或 `clash-verge.yaml`），把 `豁免项 + 订阅规则` 写入运行时配置并热重载。
-3. 后台每 2.5 秒自检一次：
+   - 命名管道自动发现：从 `config.yaml` / `clash-verge.yaml` 读取 `external-controller-pipe`，并枚举 `\\.\pipe\` 下实际存在的 `verge-mihomo*` 管道（如 `\\.\pipe\verge-mihomo-production-<hash>`），必要时回退到 `external-controller` TCP 端口。
+3. 后台每 2.5 秒自检一次，同时监听 Clash Verge 目录的配置文件变化（`clash-verge.yaml` / `config.yaml` 变化后约 0.3 秒内触发一次检查）：
    - Clash Verge 重新生成配置（如切换 TUN、订阅自动更新）导致模式回到全局 → 自动切回规则模式；
    - 规则丢失或被覆盖 → 重新写入并热重载；
    - 「全局 + 豁免」下没有任何豁免项时 → 恢复原来的模式（全局）并移除程序写入的规则；
@@ -221,14 +225,20 @@ A：先把所有软件和网站的开关关掉（程序会自动恢复原来的�
 A：不会。程序完全本地运行，不联网、不收集任何信息；所有配置只保存在本机 `%APPDATA%\ProxySwitch\state.json`。
 
 **Q：为什么个别软件豁免后还是走了代理？**
-A：请确认该软件实际联网的进程名与列表中的一致（有些软件会由多个进程发起连接，例如浏览器内核、更新进程等）。可以在「软件」页用「+ 添加」把对应的 `.exe` 也加进来；另外确认 Clash Verge 正在运行且标题栏显示「豁免已生效」。
+A：多数情况是该软件还有**辅助进程**在联网（例如抖音的 `douyin_tray.exe`、`douyin_guard.exe`，微信的 `WeixinExt.exe`，Steam 的 `steamwebhelper.exe`）。v1.0.2 起，豁免软件时会自动把同目录下正在运行的关联进程一起豁免；如果某个辅助进程不在同目录或当时没运行，可以在「软件」页用「+ 添加」手动把它加进来。另外确认 Clash Verge 正在运行且标题栏显示「豁免已生效」。
+
+**Q：更新 Clash Verge 后 ProxySwitch 识别不到它 / 显示「Clash Verge 未运行」？**
+A：Clash Verge 2.6.0 起改用服务模式运行 mihomo，命名管道名变成 `\\.\pipe\verge-mihomo-production-<hash>`，并且限制了 `PUT /configs` 只能加载服务目录内的配置文件。v1.0.2 已适配：自动枚举并连接实际的 mihomo 管道，改用配置内容（payload）热重载，不再受路径限制影响。如果仍显示未运行，请确认 Clash Verge 已启动并稍等 2–3 秒，或点击「重新应用」。
+
+**Q：豁免软件偶尔会卡一下 / 偶尔短暂走代理？**
+A：Clash Verge 更新订阅或重新应用配置时会重载 mihomo，所有连接会短暂中断；重载后 Clash Verge 会按自己的 `config.yaml` 恢复「全局」模式，ProxySwitch 需要再切回「规则」模式。v1.0.2 起会监听 Clash Verge 配置文件变化，重载后约 0.3 秒内切回规则模式（之前最长 2.5 秒）。也可以在 Clash Verge 里把订阅自动更新间隔调长（如 1440 分钟）来减少重载次数。
 
 ## 项目结构
 
 ```
 ProxySwitch/
 ├─ src/
-│  ├─ main.js              # Electron 主进程（窗口、托盘、开机自启、IPC、图标提取、定时器）
+│  ├─ main.js              # Electron 主进程（窗口、托盘、开机自启、IPC、图标提取、定时器、配置监听、关联进程）
 │  ├─ preload.js           # 预加载脚本（contextBridge）
 │  ├─ lib/
 │  │  ├─ clash.js          # Clash Verge / mihomo 集成（Merge.yaml、运行时配置、命名管道 API）
