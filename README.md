@@ -230,6 +230,16 @@ A：多数情况是该软件还有**辅助进程**在联网（例如抖音的 `d
 **Q：更新 Clash Verge 后 ProxySwitch 识别不到它 / 显示「Clash Verge 未运行」？**
 A：Clash Verge 2.6.0 起改用服务模式运行 mihomo，命名管道名变成 `\\.\pipe\verge-mihomo-production-<hash>`，并且限制了 `PUT /configs` 只能加载服务目录内的配置文件。v1.0.2 已适配：自动枚举并连接实际的 mihomo 管道，改用配置内容（payload）热重载，不再受路径限制影响。如果仍显示未运行，请确认 Clash Verge 已启动并稍等 2–3 秒，或点击「重新应用」。
 
+**Q：Microsoft Store 显示「初始化失败」/ 其他 UWP 应用连不上网？**
+A：这是 Windows 对 UWP 应用（AppContainer）的回环隔离导致的：系统代理指向 `127.0.0.1:7897`，但 UWP 应用默认不能连接本机回环地址，请求根本到不了 Clash，和 ProxySwitch 的豁免规则无关。以管理员身份运行 PowerShell，给商店添加回环豁免即可：
+
+```powershell
+CheckNetIsolation.exe LoopbackExempt -a -n=Microsoft.WindowsStore_8wekyb3d8bbwe
+CheckNetIsolation.exe LoopbackExempt -a -n=Microsoft.StorePurchaseApp_8wekyb3d8bbwe
+```
+
+然后完全关闭并重新打开 Microsoft Store。之后商店的流量会经过 Clash 并命中 `PROCESS-NAME,WinStore.App.exe,DIRECT` 规则直连（可在 ProxySwitch 里把 `WinStore.App.exe`、`StoreDesktopExtension.exe`、`WindowsPackageManagerServer.exe` 加入豁免）。如需撤销豁免：`CheckNetIsolation.exe LoopbackExempt -d -n=Microsoft.WindowsStore_8wekyb3d8bbwe`。
+
 **Q：豁免软件偶尔会卡一下 / 偶尔短暂走代理？**
 A：Clash Verge 更新订阅或重新应用配置时会重载 mihomo，所有连接会短暂中断；重载后 Clash Verge 会按自己的 `config.yaml` 恢复「全局」模式，ProxySwitch 需要再切回「规则」模式。v1.0.2 起会监听 Clash Verge 配置文件变化，重载后约 0.3 秒内切回规则模式（之前最长 2.5 秒）。也可以在 Clash Verge 里把订阅自动更新间隔调长（如 1440 分钟）来减少重载次数。
 
