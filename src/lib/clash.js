@@ -20,6 +20,30 @@ const BACKUP_MERGE = path.join(BACKUP_DIR, 'Merge.orig.yaml');
 
 const MERGE_HEADER = '# Managed by ProxySwitch - rules are generated automatically by the ProxySwitch app.\n';
 
+// 「国内直连 + 豁免」模式使用的大陆直连规则：局域网、大陆可直连的域名（GEOSITE）和解析到大陆 IP 的地址直连
+const CN_DIRECT_RULES = [
+  'DOMAIN-SUFFIX,local,DIRECT',
+  'IP-CIDR,127.0.0.0/8,DIRECT,no-resolve',
+  'IP-CIDR,10.0.0.0/8,DIRECT,no-resolve',
+  'IP-CIDR,172.16.0.0/12,DIRECT,no-resolve',
+  'IP-CIDR,192.168.0.0/16,DIRECT,no-resolve',
+  'IP-CIDR,100.64.0.0/10,DIRECT,no-resolve',
+  'IP-CIDR,169.254.0.0/16,DIRECT,no-resolve',
+  'IP-CIDR,224.0.0.0/4,DIRECT,no-resolve',
+  'IP-CIDR,255.255.255.255/32,DIRECT,no-resolve',
+  'IP-CIDR6,::1/128,DIRECT,no-resolve',
+  'IP-CIDR6,fc00::/7,DIRECT,no-resolve',
+  'IP-CIDR6,fe80::/10,DIRECT,no-resolve',
+  'GEOSITE,private,DIRECT',
+  'GEOSITE,cn,DIRECT',
+  'GEOSITE,apple-cn,DIRECT',
+  'GEOSITE,apple@cn,DIRECT',
+  'GEOSITE,google@cn,DIRECT',
+  'GEOSITE,microsoft@cn,DIRECT',
+  'GEOSITE,category-games@cn,DIRECT',
+  'GEOIP,CN,DIRECT',
+];
+
 function clashDirExists() {
   return fs.existsSync(CLASH_DIR);
 }
@@ -253,7 +277,9 @@ function buildExemptionRules(state) {
 }
 
 function routingModeOf(state) {
-  return state && state.routingMode === 'rule' ? 'rule' : 'global';
+  const mode = state && state.routingMode;
+  if (mode === 'rule' || mode === 'smart') return mode;
+  return 'global';
 }
 
 function preservedRulesOf(state) {
@@ -262,17 +288,25 @@ function preservedRulesOf(state) {
 
 // Rules that ProxySwitch expects at the very top of mihomo's rule list.
 function expectedTopRules(state) {
+  const routingMode = routingModeOf(state);
   const ex = buildExemptionRules(state);
+  if (routingMode === 'smart') {
+    return [...ex, ...CN_DIRECT_RULES, ...preservedRulesOf(state), 'MATCH,GLOBAL'];
+  }
   if (!ex.length) return [];
-  if (routingModeOf(state) === 'rule') return ex;
+  if (routingMode === 'rule') return ex;
   return [...ex, ...preservedRulesOf(state), 'MATCH,GLOBAL'];
 }
 
 // Rules that ProxySwitch writes into Clash Verge's global Merge.yaml (null = no rules key).
 function expectedMergeRules(state) {
+  const routingMode = routingModeOf(state);
   const ex = buildExemptionRules(state);
   const preserved = preservedRulesOf(state);
-  if (routingModeOf(state) === 'global' && ex.length) {
+  if (routingMode === 'smart') {
+    return [...ex, ...CN_DIRECT_RULES, ...preserved, 'MATCH,GLOBAL'];
+  }
+  if (routingMode === 'global' && ex.length) {
     return [...ex, ...preserved, 'MATCH,GLOBAL'];
   }
   return preserved.length ? preserved : null;
@@ -354,12 +388,27 @@ function readBackupRules() {
   }
 }
 
+// 判断运行时配置里的规则是否是我们自己生成过的（含旧模式残留），避免「订阅规则 + 豁免」模式误把我们的规则当订阅规则。
+function looksLikeOurRules(rules, state) {
+  if (!Array.isArray(rules) || !rules.length) return false;
+  if (rules[rules.length - 1] === 'MATCH,GLOBAL') return true;
+  const curJson = JSON.stringify(rules);
+  const candidates = [
+    state && state.lastWrittenRules,
+    state && state.lastMode1Rules,
+    expectedMergeRules(state),
+    expectedTopRules(state),
+  ];
+  return candidates.some((c) => Array.isArray(c) && c.length && JSON.stringify(c) === curJson);
+}
+
 // Subscription rules to keep when routingMode is "rule" (subscription rules + exemptions).
 function getBaseRules(state, prevMergeRules) {
   const doc = YAML.parse(fs.readFileSync(RUNTIME_FILE, 'utf8')) || {};
   const cur = Array.isArray(doc.rules) ? doc.rules : [];
   const ours = Array.isArray(prevMergeRules) ? prevMergeRules : [];
-  if (ours.length && JSON.stringify(cur) === JSON.stringify(ours)) {
+  const isOurs = (ours.length && JSON.stringify(cur) === JSON.stringify(ours)) || looksLikeOurRules(cur, state);
+  if (isOurs) {
     const fromProfile = readProfileRules();
     if (fromProfile && fromProfile.length) return fromProfile;
     const fromBackup = readBackupRules();
@@ -414,18 +463,29 @@ async function restoreRuntimeFromBackup() {
 }
 
 function ruleTypeOf(rule) {
-  if (rule.startsWith('PROCESS-NAME,')) return 'ProcessName';
-  if (rule.startsWith('DOMAIN-SUFFIX,')) return 'DomainSuffix';
-  if (rule.startsWith('IP-CIDR,')) return 'IPCIDR';
-  if (rule.startsWith('MATCH,')) return 'Match';
-  return 'Unknown';
+  const type = String(rule || '').split(',')[0].trim().toUpperCase();
+  switch (type) {
+    case 'PROCESS-NAME': return 'ProcessName';
+    case 'PROCESS-PATH': return 'ProcessPath';
+    case 'DOMAIN': return 'Domain';
+    case 'DOMAIN-SUFFIX': return 'DomainSuffix';
+    case 'DOMAIN-KEYWORD': return 'DomainKeyword';
+    case 'DOMAIN-REGEX': return 'DomainRegex';
+    case 'DOMAIN-WILDCARD': return 'DomainWildcard';
+    case 'IP-CIDR':
+    case 'IP-CIDR6': return 'IPCIDR';
+    case 'GEOSITE': return 'GeoSite';
+    case 'GEOIP': return 'GeoIP';
+    case 'MATCH': return 'Match';
+    default: return 'Unknown';
+  }
 }
 
 function ruleParts(rule) {
-  const parts = rule.split(',');
+  const parts = String(rule || '').split(',');
   const type = ruleTypeOf(rule);
-  if (type === 'Match') return { type, payload: '', proxy: parts[1] || '' };
-  return { type, payload: parts[1] || '', proxy: parts[2] || '' };
+  if (type === 'Match') return { type, payload: '', proxy: (parts[1] || '').trim() };
+  return { type, payload: (parts[1] || '').trim(), proxy: (parts[2] || '').trim() };
 }
 
 function rulesApplied(apiRules, ourRules) {
@@ -433,6 +493,7 @@ function rulesApplied(apiRules, ourRules) {
   if (!Array.isArray(apiRules) || apiRules.length < ourRules.length) return false;
   for (let i = 0; i < ourRules.length; i++) {
     const exp = ruleParts(ourRules[i]);
+    if (exp.type === 'Unknown') continue;
     const got = apiRules[i] || {};
     if (String(got.type || '').toLowerCase() !== exp.type.toLowerCase()) return false;
     if (String(got.payload || '').toLowerCase() !== exp.payload.toLowerCase()) return false;
@@ -452,6 +513,7 @@ module.exports = {
   CONFIG_FILE,
   OUR_RUNTIME_FILE,
   BACKUP_DIR,
+  CN_DIRECT_RULES,
   clashDirExists,
   apiRequest,
   getStatus,

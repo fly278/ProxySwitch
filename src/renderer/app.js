@@ -4,7 +4,7 @@ const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
 const S = {
-  data: { exemptApps: [], domains: [], settings: { theme: 'system', lang: 'zh-CN' }, routingMode: 'global' },
+  data: { exemptApps: [], domains: [], settings: { theme: 'system', lang: 'zh-CN' }, routingMode: 'smart' },
   status: null,
   apps: [],
   tab: 'apps',
@@ -16,6 +16,10 @@ const S = {
 };
 
 const media = window.matchMedia('(prefers-color-scheme: dark)');
+
+function routingModeOf(v) {
+  return v === 'rule' || v === 'smart' ? v : 'global';
+}
 
 function t(key, vars) {
   const dict = window.I18N[S.lang] || window.I18N['zh-CN'];
@@ -114,14 +118,16 @@ function renderTitleStatus() {
   const st = S.status;
   pill.classList.remove('ok', 'warn', 'err');
   if (!st) { label.textContent = '…'; return; }
-  const routingMode = st.routingMode || (S.data.routingMode === 'rule' ? 'rule' : 'global');
-  const wantsRule = st.hasExemptions || routingMode === 'rule';
+  const routingMode = routingModeOf(st.routingMode || S.data.routingMode);
+  const wantsRule = st.hasExemptions || routingMode !== 'global';
   if (!st.running) {
     pill.classList.add('err');
     label.textContent = t('status.notRunning');
   } else if (wantsRule && st.applied) {
     pill.classList.add('ok');
-    label.textContent = st.hasExemptions ? t('status.applied') : t('status.ruleApplied');
+    label.textContent = st.hasExemptions
+      ? t('status.applied')
+      : (routingMode === 'smart' ? t('status.smartApplied') : t('status.ruleApplied'));
   } else if (wantsRule && !st.applied) {
     pill.classList.add('warn');
     label.textContent = t('status.pending');
@@ -144,10 +150,10 @@ function renderSidebar() {
   const meta = $('#clashMeta');
   const summary = $('#exemptSummary');
   dot.classList.remove('ok', 'warn', 'err');
-  const routingMode = (st && st.routingMode) || (S.data.routingMode === 'rule' ? 'rule' : 'global');
+  const routingMode = routingModeOf((st && st.routingMode) || S.data.routingMode);
   $$('#routingSwitch button').forEach((b) => b.classList.toggle('active', b.dataset.routing === routingMode));
   const hint = $('#routingHint');
-  if (hint) hint.textContent = t(routingMode === 'rule' ? 'routing.ruleHint' : 'routing.globalHint');
+  if (hint) hint.textContent = t('routing.' + routingMode + 'Hint');
   const autoBtn = $('#autoLaunchSwitch');
   if (autoBtn) {
     const on = !(S.data.settings && S.data.settings.autoLaunch === false);
@@ -178,11 +184,12 @@ function renderSidebar() {
     let modeKey;
     if (st.mode === 'rule') {
       if (routingMode === 'rule') modeKey = st.hasExemptions ? 'status.modeRuleSubBypass' : 'status.modeRuleSub';
+      else if (routingMode === 'smart') modeKey = 'status.modeRuleSmart';
       else modeKey = st.hasExemptions ? 'status.modeRuleBypass' : 'status.modeRule';
     } else if (st.mode === 'global') modeKey = 'status.modeGlobal';
     else if (st.mode === 'direct') modeKey = 'status.modeDirect';
     else modeKey = st.mode;
-    const known = ['status.modeRule', 'status.modeRuleBypass', 'status.modeRuleSubBypass', 'status.modeRuleSub', 'status.modeGlobal', 'status.modeDirect'];
+    const known = ['status.modeRule', 'status.modeRuleBypass', 'status.modeRuleSmart', 'status.modeRuleSubBypass', 'status.modeRuleSub', 'status.modeGlobal', 'status.modeDirect'];
     const modeText = known.includes(modeKey) ? t(modeKey) : modeKey;
     meta.textContent = `${t('status.mode')}: ${modeText} · ${t('status.tun')}: ${st.tun ? t('status.tunOn') : t('status.tunOff')}`;
   }
@@ -383,11 +390,11 @@ function bindEvents() {
     const btn = e.target.closest('button[data-routing]');
     if (!btn) return;
     const mode = btn.dataset.routing;
-    if ((S.data.routingMode || 'global') === mode) return;
+    if (routingModeOf(S.data.routingMode) === mode) return;
     const res = await window.api.setRoutingMode({ mode });
     applyServerState(res);
     render();
-    if (res.ok) toast(t('toast.routingChanged', { mode: t(mode === 'rule' ? 'routing.rule' : 'routing.global') }), 'success');
+    if (res.ok) toast(t('toast.routingChanged', { mode: t('routing.' + mode) }), 'success');
     else if (res.reason === 'clash-not-running') toast(t('toast.savedOffline'), 'info');
     else toast(t('toast.failed', { msg: res.reason || '' }), 'error');
   });

@@ -4,6 +4,24 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [v1.1.0] - 2026-12-31
+
+新增「国内直连 + 豁免」路由模式：大陆可直连的软件和网站直连，其余全部走代理，不用再单独写 Clash Verge 扩展脚本。
+
+### 新增
+- 新增第三种路由模式 **「国内直连 + 豁免」**（全新安装的默认模式）：在豁免项之后追加局域网地址、大陆可直连域名（`GEOSITE`：`private`、`cn`、`apple-cn`、`apple@cn`、`google@cn`、`microsoft@cn`、`category-games@cn`）和 `GEOIP,CN` 直连规则，其余流量 `MATCH,GLOBAL` 走代理；规则同样写入 `Merge.yaml` 并热重载 mihomo，即使没有任何豁免项也会保持生效
+- 侧边栏路由模式改为三选一（国内直连 + 豁免 / 全局 + 豁免 / 订阅规则 + 豁免），中英文提示与状态同步更新
+- 标题栏与侧边栏状态新增「分流规则已生效」「规则 · 国内直连+豁免」
+- 更新 README 与界面截图（新增路由模式说明、规则示例和常见问题）
+
+### 变更
+- 全新安装的默认路由模式改为「国内直连 + 豁免」（已有配置保持原来的选择不变）
+- 规则自检支持 `GEOSITE`、`GEOIP`、`DOMAIN`、`DOMAIN-KEYWORD`、`DOMAIN-REGEX`、`IP-CIDR6` 等规则类型，能正确识别 mihomo 返回的规则列表，不再对无法识别的规则类型反复重载
+- 开发用截图种子脚本默认使用「国内直连 + 豁免」模式
+
+### 修复
+- 切换回「订阅规则 + 豁免」时，如果 `clash-verge.yaml` 里残留本程序之前生成的规则（例如旧的「全局 + 豁免」规则），会被误当成订阅规则使用；现在会自动识别并改用订阅配置里的原始规则
+
 ## [v1.0.2] - 2026-12-27
 
 适配 Clash Verge 2.6.0，自动豁免关联进程，配置重载后更快切回规则模式。
@@ -51,6 +69,7 @@
 - 规则写入 Clash Verge 全局扩展配置，换订阅不失效；每 2.5 秒自检并自动修复
 - 浅色 / 深色 / 跟随系统主题，简体中文 / English
 
+[v1.1.0]: https://github.com/fly278/ProxySwitch/releases/tag/v1.1.0
 [v1.0.2]: https://github.com/fly278/ProxySwitch/releases/tag/v1.0.2
 [v1.0.1]: https://github.com/fly278/ProxySwitch/releases/tag/v1.0.1
 [v1.0.0]: https://github.com/fly278/ProxySwitch/releases/tag/v1.0.0

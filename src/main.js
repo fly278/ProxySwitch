@@ -21,7 +21,7 @@ function demoStatusObj() {
     running: true,
     mode: 'rule',
     tun: true,
-    routingMode: s.routingMode === 'rule' ? 'rule' : 'global',
+    routingMode: clash.routingModeOf(s),
     hasExemptions: true,
     rulesOk: true,
     applied: true,
@@ -218,7 +218,7 @@ function publicState() {
     exemptApps: s.exemptApps,
     domains: s.domains,
     settings: s.settings,
-    routingMode: s.routingMode === 'rule' ? 'rule' : 'global',
+    routingMode: clash.routingModeOf(s),
     lastApplied: s.lastApplied,
   };
 }
@@ -452,7 +452,7 @@ function registerIpc() {
 
   ipcMain.handle('routing:setMode', async (_e, payload) => {
     const state = store.get();
-    state.routingMode = payload.mode === 'rule' ? 'rule' : 'global';
+    state.routingMode = clash.routingModeOf({ routingMode: payload.mode });
     store.save();
     const res = await engine.applyNow();
     return {

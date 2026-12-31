@@ -79,8 +79,9 @@ ProxySwitch 本身**不提供、不销售任何节点或订阅链接**，你需�
 - **手动添加程序**：软件页顶部点击「添加」，弹出文件资源管理器选择 `.exe`（支持多选），添加后自动设为直连并加入列表。
 - **关联进程自动豁免**：豁免某个软件时，自动把同目录下正在运行的关联进程一起豁免（例如抖音的 `douyin_tray.exe`、`douyin_guard.exe`，微信的 `WeixinExt.exe`），关闭豁免时一并移除，避免「主程序直连了、托盘/后台进程还在走代理」。
 - **网站豁免**：手动添加域名（`douyin.com`、`https://www.bilibili.com`、`*.example.com`、IP 均可），自动生成 `DOMAIN-SUFFIX` / `IP-CIDR` 直连规则，可单独开关或删除。
-- **两种路由模式**（侧边栏切换）：
-  - **全局 + 豁免**（默认）：除豁免项外全部走代理（`豁免项 → DIRECT`，其余 `MATCH,GLOBAL`），效果等同于全局模式，只是豁免项直连。
+- **三种路由模式**（侧边栏切换）：
+  - **国内直连 + 豁免**（默认）：大陆可直连的软件和网站直连（局域网、`GEOSITE` 的 cn / Apple / Google / 微软 / 国服游戏等、`GEOIP,CN`），豁免项同样直连，其余全部走代理（`MATCH,GLOBAL`）；不需要再单独配置 Clash Verge 扩展脚本。
+  - **全局 + 豁免**：除豁免项外全部走代理（`豁免项 → DIRECT`，其余 `MATCH,GLOBAL`），效果等同于全局模式，只是豁免项直连。
   - **订阅规则 + 豁免**：保留订阅自带的分流规则，只把豁免项插到规则最前面。
 - **换订阅不失效**：规则写入 Clash Verge 的全局扩展配置 `profiles/Merge.yaml`，对所有订阅生效；程序每 2.5 秒自检并监听 Clash Verge 配置变化，配置被重新生成或覆盖后约 0.3 秒内自动修复。
 - **兼容 Clash Verge 2.6.0**：自动发现 Clash Verge 服务模式/侧载模式的 mihomo 命名管道（如 `\\.\pipe\verge-mihomo-production-<hash>`），并通过配置内容热重载，不受新版服务模式路径限制影响。
@@ -92,7 +93,7 @@ ProxySwitch 本身**不提供、不销售任何节点或订阅链接**，你需�
 ### 方式一：直接下载（推荐）
 
 1. 打开 [Releases 页面](https://github.com/fly278/ProxySwitch/releases/latest)。
-2. 下载最新版本的 `ProxySwitch-v1.0.2-win-x64.zip`。
+2. 下载最新版本的 `ProxySwitch-v1.1.0-win-x64.zip`。
 3. 解压到任意目录（例如 `D:\Apps\ProxySwitch`）。
 4. 双击运行 `ProxySwitch.exe` 即可，无需安装。关闭窗口后程序会留在系统托盘继续运行。
 
@@ -142,10 +143,11 @@ npm run dist     # 打包到 dist/ProxySwitch-win32-x64
 
 | 模式 | 效果 | 适用场景 |
 | --- | --- | --- |
+| **国内直连 + 豁免**（默认） | 豁免项直连，大陆可直连的软件和网站也直连（局域网、`GEOSITE` 的 cn / Apple / Google / 微软 / 国服游戏与 Steam 国内 CDN 等、`GEOIP,CN`），其余全部走代理（`MATCH,GLOBAL`） | 不想折腾规则：国内网站/软件直连更流畅，国外网站/软件一律走代理 |
 | **全局 + 豁免** | 除豁免项外，全部流量走代理（`豁免项 → DIRECT`，其余 `MATCH,GLOBAL`） | 平时用「全局」模式，只想让个别软件/网站直连 |
 | **订阅规则 + 豁免** | 保留订阅自带的分流规则，只把豁免项插到最前面 | 平时用「规则」模式，想额外豁免个别软件/网站 |
 
-> 为了让规则生效，程序会把 Clash 的运行模式切到「规则」模式（侧边栏会显示「规则 · 全局+豁免」或「规则 · 订阅规则+豁免」）。如果你在 Clash Verge 里手动切回「全局」，程序会在约 2.5 秒内自动切回规则模式，保证豁免继续有效。
+> 为了让规则生效，程序会把 Clash 的运行模式切到「规则」模式（侧边栏会显示「规则 · 国内直连+豁免」「规则 · 全局+豁免」或「规则 · 订阅规则+豁免」）。如果你在 Clash Verge 里手动切回「全局」，程序会在约 2.5 秒内自动切回规则模式，保证规则继续有效。
 
 ### 5. 主题与语言
 
@@ -154,7 +156,7 @@ npm run dist     # 打包到 dist/ProxySwitch-win32-x64
 
 ### 6. 状态与重新应用
 
-- 标题栏状态胶囊：**豁免已生效**（绿色）、**等待生效**（黄色）、**Clash Verge 未运行**（红色）。
+- 标题栏状态胶囊：**豁免已生效 / 分流规则已生效**（绿色）、**等待生效**（黄色）、**Clash Verge 未运行**（红色）。
 - 侧边栏状态卡片显示 Clash Verge 运行状态、当前模式、TUN 状态、豁免数量，以及「重新应用」按钮（手动强制重新写入并热重载）。
 - 如果 Clash Verge 没在运行，设置会先保存，等 Clash Verge 启动后自动生效。
 
@@ -175,12 +177,14 @@ npm run dist     # 打包到 dist/ProxySwitch-win32-x64
 
 1. 程序状态保存在 `%APPDATA%\ProxySwitch\state.json`（豁免的软件、网站、路由模式、主题/语言等）。
 2. 每次开关变化或切换路由模式时：
-   - **全局 + 豁免**：把 `豁免项 + MATCH,GLOBAL` 写入 Clash Verge 的全局扩展配置 `%APPDATA%\io.github.clash-verge-rev.clash-verge-rev\profiles\Merge.yaml` 的 `rules` 字段；再读取 Clash Verge 生成的运行时配置 `clash-verge.yaml`，替换 `rules` 并设置 `mode: rule`，写入 `clash-verge-proxyswitch.yaml`，通过 mihomo 的命名管道 API 执行 `PUT /configs`（以配置内容 payload 热重载，兼容 Clash Verge 2.6.0 服务模式的路径限制）。
+   - **国内直连 + 豁免**：把 `豁免项 + 大陆直连规则 + MATCH,GLOBAL` 写入 Clash Verge 的全局扩展配置 `%APPDATA%\io.github.clash-verge-rev.clash-verge-rev\profiles\Merge.yaml` 的 `rules` 字段；再读取 Clash Verge 生成的运行时配置 `clash-verge.yaml`，替换 `rules` 并设置 `mode: rule`，写入 `clash-verge-proxyswitch.yaml`，通过 mihomo 的命名管道 API 执行 `PUT /configs`（以配置内容 payload 热重载，兼容 Clash Verge 2.6.0 服务模式的路径限制）。
+   - **全局 + 豁免**：把 `豁免项 + MATCH,GLOBAL` 写入 `Merge.yaml` 的 `rules` 字段，再以同样的方式热重载运行时配置。
    - **订阅规则 + 豁免**：清掉 Merge.yaml 里程序写入的 `rules`（保留用户自己的规则），读取订阅规则（当前订阅 profile 或 `clash-verge.yaml`），把 `豁免项 + 订阅规则` 写入运行时配置并热重载。
    - 命名管道自动发现：从 `config.yaml` / `clash-verge.yaml` 读取 `external-controller-pipe`，并枚举 `\\.\pipe\` 下实际存在的 `verge-mihomo*` 管道（如 `\\.\pipe\verge-mihomo-production-<hash>`），必要时回退到 `external-controller` TCP 端口。
 3. 后台每 2.5 秒自检一次，同时监听 Clash Verge 目录的配置文件变化（`clash-verge.yaml` / `config.yaml` 变化后约 0.3 秒内触发一次检查）：
    - Clash Verge 重新生成配置（如切换 TUN、订阅自动更新）导致模式回到全局 → 自动切回规则模式；
    - 规则丢失或被覆盖 → 重新写入并热重载；
+   - 「国内直连 + 豁免」下即使没有任何豁免项，也会保持大陆直连规则 + `MATCH,GLOBAL` 生效；
    - 「全局 + 豁免」下没有任何豁免项时 → 恢复原来的模式（全局）并移除程序写入的规则；
    - 「订阅规则 + 豁免」下没有豁免项时 → 保持规则模式、使用订阅规则。
 4. 首次应用前会把原始的 `Merge.yaml` 和 `clash-verge.yaml` 备份到 `%APPDATA%\ProxySwitch\backup\`。
@@ -189,16 +193,27 @@ npm run dist     # 打包到 dist/ProxySwitch-win32-x64
 ### 规则示例
 
 ```yaml
-# Merge.yaml（全局 + 豁免模式）
+# Merge.yaml（国内直连 + 豁免模式）
 rules:
-  - PROCESS-NAME,douyin.exe,DIRECT
+  - PROCESS-NAME,douyin.exe,DIRECT        # 豁免项
   - PROCESS-NAME,Weixin.exe,DIRECT
   - DOMAIN-SUFFIX,douyin.com,DIRECT
-  - MATCH,GLOBAL
+  - DOMAIN-SUFFIX,local,DIRECT            # 局域网 / 本机
+  - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
+  - GEOSITE,private,DIRECT
+  - GEOSITE,cn,DIRECT                     # 大陆域名总表
+  - GEOSITE,apple-cn,DIRECT               # Apple 国内 CDN / 服务
+  - GEOSITE,apple@cn,DIRECT
+  - GEOSITE,google@cn,DIRECT              # Google 国内可直连服务（字体、下载等）
+  - GEOSITE,microsoft@cn,DIRECT           # 微软国内 CDN / 更新 / Office 下载
+  - GEOSITE,category-games@cn,DIRECT      # 国服游戏与 Steam 国内 CDN
+  - GEOIP,CN,DIRECT                       # 解析到大陆 IP 的域名 / 地址
+  - MATCH,GLOBAL                          # 其余全部走代理
 ```
 
 - `PROCESS-NAME,<进程名>,DIRECT`：按进程名匹配（不区分大小写），mihomo 在 Windows 上会按连接反查所属进程，系统代理模式和 TUN 模式都有效。
 - `DOMAIN-SUFFIX,<域名>,DIRECT`：匹配该域名及其所有子域名。
+- `GEOSITE,<分类>,DIRECT` / `GEOIP,CN,DIRECT`：按 mihomo 的 geosite / geoip 数据匹配大陆可直连的域名和 IP（Clash Verge Rev 自带并会自动更新这些数据）。
 - `MATCH,GLOBAL`：其余流量交给 `GLOBAL` 代理组，跟随你在 Clash Verge 里选的节点。
 
 ## 常见问题
@@ -210,7 +225,10 @@ A：目前只支持 **Clash Verge Rev（mihomo 内核）**。它依赖 Clash Ver
 A：mihomo 在「全局」模式下会忽略所有规则，豁免规则无法生效。程序切到规则模式，并用 `MATCH,GLOBAL` 兜底，效果和全局模式一致，只是豁免项直连。
 
 **Q：换了订阅会失效吗？**
-A：「全局 + 豁免」的规则写在全局 `Merge.yaml` 里，对所有订阅生效；「订阅规则 + 豁免」会在每次配置重载后自动把豁免项插到新订阅规则前面。订阅更新、切换订阅后程序都会自动重新应用。
+A：「国内直连 + 豁免」和「全局 + 豁免」的规则写在全局 `Merge.yaml` 里，对所有订阅生效；「订阅规则 + 豁免」会在每次配置重载后自动把豁免项插到新订阅规则前面。订阅更新、切换订阅后程序都会自动重新应用。
+
+**Q：「国内直连 + 豁免」具体哪些走直连、哪些走代理？**
+A：豁免项、局域网地址、`GEOSITE` 中标记为大陆可直连的域名（`cn`、`apple-cn`、`apple@cn`、`google@cn`、`microsoft@cn`、`category-games@cn`，涵盖常见国内网站/应用、Apple/微软/Google 国内服务、国服游戏与 Steam 国内 CDN）以及解析到大陆 IP 的域名（`GEOIP,CN`）直连；其余流量（Google、YouTube、Telegram、GitHub 等）一律交给 `GLOBAL` 代理组走代理。分类数据来自 mihomo 的 geosite.dat / Country.mmdb，Clash Verge Rev 自带并会自动更新。
 
 **Q：需要开启 TUN 模式吗？**
 A：不需要。系统代理模式下 `PROCESS-NAME` 规则同样有效（mihomo 会按本地连接反查进程）；开启 TUN 模式也可以正常工作。
@@ -249,6 +267,7 @@ A：Clash Verge 更新订阅或重新应用配置时会重载 mihomo，所有连
 
 | 版本 | 日期 | 主要内容 |
 | --- | --- | --- |
+| [v1.1.0](https://github.com/fly278/ProxySwitch/releases/tag/v1.1.0) | 2026-12-31 | 新增「国内直连 + 豁免」路由模式（默认）：大陆可直连的软件和网站直连、其余全部走代理 |
 | [v1.0.2](https://github.com/fly278/ProxySwitch/releases/tag/v1.0.2) | 2026-12-27 | 适配 Clash Verge 2.6.0、关联进程自动豁免、配置重载后快速切回规则模式 |
 | [v1.0.1](https://github.com/fly278/ProxySwitch/releases/tag/v1.0.1) | 2026-12-26 | 关闭窗口最小化到托盘、开机自启（后台常驻） |
 | [v1.0.0](https://github.com/fly278/ProxySwitch/releases/tag/v1.0.0) | 2026-12-26 | 首个公开版本：按软件 / 按网站代理开关 |

@@ -12,7 +12,7 @@ function defaultState() {
     exemptApps: [],
     domains: [],
     settings: { theme: 'system', lang: 'zh-CN', autoLaunch: true, closeToTray: true },
-    routingMode: 'global',
+    routingMode: 'smart',
     originalMode: null,
     applied: false,
     lastApplied: null,

@@ -19,7 +19,7 @@ const scanner = require('../src/lib/scanner');
       { domain: 'example.org', enabled: false },
     ],
     settings: { theme: 'light', lang: 'zh-CN' },
-    routingMode: 'global',
+    routingMode: 'smart',
     originalMode: 'global',
     applied: true,
     lastApplied: Date.now(),

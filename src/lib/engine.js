@@ -22,7 +22,7 @@ function createEngine({ onStatus, onApplyResult, disabled = false } = {}) {
     const top = clash.expectedTopRules(state);
     const hasEx = clash.buildExemptionRules(state).length > 0;
     const rulesOk = top.length ? clash.rulesApplied(st.rules, top) && st.rules.length >= clash.expectedRuleCount(state) : true;
-    const wantsRule = routingMode === 'rule' || hasEx;
+    const wantsRule = routingMode === 'rule' || routingMode === 'smart' || hasEx;
     return {
       running: st.running,
       mode: st.mode,
@@ -81,6 +81,11 @@ function createEngine({ onStatus, onApplyResult, disabled = false } = {}) {
           }
           state.applied = false;
         }
+      } else if (routingMode === 'smart') {
+        clash.writeMergeRules(state);
+        store.save();
+        await clash.applyRuntime(state, prevMergeRules);
+        state.applied = true;
       } else {
         clash.writeMergeRules(state);
         store.save();
@@ -132,7 +137,7 @@ function createEngine({ onStatus, onApplyResult, disabled = false } = {}) {
     const routingMode = clash.routingModeOf(state);
     const top = clash.expectedTopRules(state);
     const hasEx = clash.buildExemptionRules(state).length > 0;
-    const wantsRule = routingMode === 'rule' || hasEx;
+    const wantsRule = routingMode === 'rule' || routingMode === 'smart' || hasEx;
     const st = await clash.getStatus();
     if (st.running && wantsRule) {
       try {
