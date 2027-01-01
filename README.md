@@ -84,6 +84,7 @@ ProxySwitch 本身**不提供、不销售任何节点或订阅链接**，你需�
   - **全局 + 豁免**：除豁免项外全部走代理（`豁免项 → DIRECT`，其余 `MATCH,GLOBAL`），效果等同于全局模式，只是豁免项直连。
   - **订阅规则 + 豁免**：保留订阅自带的分流规则，只把豁免项插到规则最前面。
 - **换订阅不失效**：规则写入 Clash Verge 的全局扩展配置 `profiles/Merge.yaml`，对所有订阅生效；程序每 2.5 秒自检并监听 Clash Verge 配置变化，配置被重新生成或覆盖后约 0.3 秒内自动修复。
+- **防断网保护**：Clash Verge 未运行（例如关机前没退出、异常退出）但 Windows 系统代理仍指向 Clash 本地端口时，自动关闭失效的系统代理，软件和网站直接联网不受影响；Clash Verge 重新启动后自动恢复（若 Clash Verge 没有自己恢复且它开启了系统代理，会按之前保存的地址恢复）。其他代理软件的系统代理不会被改动。
 - **兼容 Clash Verge 2.6.0**：自动发现 Clash Verge 服务模式/侧载模式的 mihomo 命名管道（如 `\\.\pipe\verge-mihomo-production-<hash>`），并通过配置内容热重载，不受新版服务模式路径限制影响。
 - **托盘常驻 + 开机自启**：侧边栏可分别开关「关闭窗口时最小化到托盘」和「开机自启（后台常驻）」（均默认开启）。关闭窗口后程序留在系统托盘继续在后台运行，豁免规则持续生效；开机后静默启动到托盘，不弹窗。右键托盘图标可显示主窗口、重新应用规则或彻底退出。
 - **界面**：浅色 / 深色 / 跟随系统，简体中文 / English，标题栏实时显示「豁免已生效 / 等待生效 / Clash Verge 未运行」。
@@ -156,7 +157,7 @@ npm run dist     # 打包到 dist/ProxySwitch-win32-x64
 
 ### 6. 状态与重新应用
 
-- 标题栏状态胶囊：**豁免已生效 / 分流规则已生效**（绿色）、**等待生效**（黄色）、**Clash Verge 未运行**（红色）。
+- 标题栏状态胶囊：**豁免已生效 / 分流规则已生效**（绿色）、**等待生效**（黄色）、**已切回直连**（黄色，Clash Verge 未运行时已自动关闭失效的系统代理）、**Clash Verge 未运行**（红色）。
 - 侧边栏状态卡片显示 Clash Verge 运行状态、当前模式、TUN 状态、豁免数量，以及「重新应用」按钮（手动强制重新写入并热重载）。
 - 如果 Clash Verge 没在运行，设置会先保存，等 Clash Verge 启动后自动生效。
 
@@ -230,6 +231,9 @@ A：「国内直连 + 豁免」和「全局 + 豁免」的规则写在全局 `Me
 **Q：「国内直连 + 豁免」具体哪些走直连、哪些走代理？**
 A：豁免项、局域网地址、`GEOSITE` 中标记为大陆可直连的域名（`cn`、`apple-cn`、`apple@cn`、`google@cn`、`microsoft@cn`、`category-games@cn`，涵盖常见国内网站/应用、Apple/微软/Google 国内服务、国服游戏与 Steam 国内 CDN）以及解析到大陆 IP 的域名（`GEOIP,CN`）直连；其余流量（Google、YouTube、Telegram、GitHub 等）一律交给 `GLOBAL` 代理组走代理。分类数据来自 mihomo 的 geosite.dat / Country.mmdb，Clash Verge Rev 自带并会自动更新。
 
+**Q：电脑关机 / 重启后，没开 Clash Verge 时上不了网？**
+A：这是 Clash Verge Rev 在 Windows 上的已知问题：关机时 Clash Verge 被系统直接结束，来不及关闭 Windows 的「使用代理服务器」设置；开机后系统代理仍指向没有运行的 `127.0.0.1:7897`，所以浏览器等软件都连不上网，打开 Clash Verge 后才恢复。v1.1.1 起 ProxySwitch 提供**防断网保护**：检测到 Clash Verge 未运行、而系统代理仍指向 Clash 本地端口时，会自动关闭失效的系统代理并刷新系统设置，软件和网站直接联网不受影响；Clash Verge 再次启动后自动恢复系统代理。建议同时在侧边栏开启「开机自启（后台常驻）」，这样开机后 ProxySwitch 会在后台自动处理残留的系统代理，无需手动打开任何软件。另外也可以在 Clash Verge 设置中开启开机自启，或关机前先从托盘退出 Clash Verge。
+
 **Q：需要开启 TUN 模式吗？**
 A：不需要。系统代理模式下 `PROCESS-NAME` 规则同样有效（mihomo 会按本地连接反查进程）；开启 TUN 模式也可以正常工作。
 
@@ -267,6 +271,7 @@ A：Clash Verge 更新订阅或重新应用配置时会重载 mihomo，所有连
 
 | 版本 | 日期 | 主要内容 |
 | --- | --- | --- |
+| [v1.1.1](https://github.com/fly278/ProxySwitch/releases/tag/v1.1.1) | 2027-01-01 | 防断网保护：未开 Clash Verge 时自动关闭失效的系统代理、恢复直连 |
 | [v1.1.0](https://github.com/fly278/ProxySwitch/releases/tag/v1.1.0) | 2026-12-31 | 新增「国内直连 + 豁免」路由模式（默认）：大陆可直连的软件和网站直连、其余全部走代理 |
 | [v1.0.2](https://github.com/fly278/ProxySwitch/releases/tag/v1.0.2) | 2026-12-27 | 适配 Clash Verge 2.6.0、关联进程自动豁免、配置重载后快速切回规则模式 |
 | [v1.0.1](https://github.com/fly278/ProxySwitch/releases/tag/v1.0.1) | 2026-12-26 | 关闭窗口最小化到托盘、开机自启（后台常驻） |

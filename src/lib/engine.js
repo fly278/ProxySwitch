@@ -8,6 +8,52 @@ function createEngine({ onStatus, onApplyResult, disabled = false } = {}) {
   let lastStatusJson = '';
   let queue = Promise.resolve();
   let busy = false;
+  let clashDownTicks = 0;
+  let clashUpTicks = 0;
+  let lastProxyCheck = 0;
+
+  // 防断网保护：Clash Verge 未运行但 Windows 系统代理仍指向 Clash 本地端口时，自动关闭失效的系统代理；
+  // Clash Verge 重新运行后由它自己恢复系统代理，若等待几个心跳后仍未恢复且 Clash Verge 开启了系统代理，则由本程序恢复。
+  async function guardSystemProxy(state, st) {
+    if (st.running) {
+      clashDownTicks = 0;
+      if (!state.autoDisabledProxy) {
+        clashUpTicks = 0;
+        return;
+      }
+      clashUpTicks++;
+      const proxy = await clash.readSystemProxy();
+      if (!proxy) return;
+      if (proxy.enable) {
+        state.autoDisabledProxy = null;
+        clashUpTicks = 0;
+        store.save();
+        return;
+      }
+      if (clashUpTicks < 2) return;
+      if (clash.readVergeEnableSystemProxy()) {
+        await clash.setSystemProxyEnabled(true, state.autoDisabledProxy);
+      }
+      state.autoDisabledProxy = null;
+      clashUpTicks = 0;
+      store.save();
+      return;
+    }
+    clashUpTicks = 0;
+    if (state.autoDisabledProxy) return;
+    clashDownTicks++;
+    if (clashDownTicks < 2) return;
+    const now = Date.now();
+    if (now - lastProxyCheck < 4000) return;
+    lastProxyCheck = now;
+    const proxy = await clash.readSystemProxy();
+    if (!proxy || !proxy.enable) return;
+    if (!clash.isClashProxyServer(proxy.server, clash.getMixedPort())) return;
+    const ok = await clash.setSystemProxyEnabled(false);
+    if (!ok) return;
+    state.autoDisabledProxy = { server: proxy.server, override: proxy.override || '', time: now };
+    store.save();
+  }
 
   function enqueue(fn) {
     const run = queue.then(fn, fn);
@@ -31,6 +77,7 @@ function createEngine({ onStatus, onApplyResult, disabled = false } = {}) {
       hasExemptions: hasEx,
       rulesOk,
       applied: st.running && wantsRule && st.mode === 'rule' && rulesOk,
+      autoDisabledProxy: !!state.autoDisabledProxy,
       clashDir: clash.clashDirExists(),
       lastApplied: state.lastApplied,
       exemptCount: (state.exemptApps || []).length,
@@ -53,6 +100,7 @@ function createEngine({ onStatus, onApplyResult, disabled = false } = {}) {
     const hasEx = ex.length > 0;
     const st = await clash.getStatus();
     if (!st.running) {
+      await guardSystemProxy(state, st);
       const status = await computeStatus(st);
       pushStatus(status);
       return { ok: false, reason: 'clash-not-running', status };
@@ -139,6 +187,7 @@ function createEngine({ onStatus, onApplyResult, disabled = false } = {}) {
     const hasEx = clash.buildExemptionRules(state).length > 0;
     const wantsRule = routingMode === 'rule' || routingMode === 'smart' || hasEx;
     const st = await clash.getStatus();
+    await guardSystemProxy(state, st);
     if (st.running && wantsRule) {
       try {
         if (!clash.mergeFileMatches(state)) {

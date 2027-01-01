@@ -19,6 +19,7 @@ function defaultState() {
     scanCache: { timestamp: 0, apps: [] },
     preservedMergeRules: null,
     lastWrittenRules: null,
+    autoDisabledProxy: null,
   };
 }
 

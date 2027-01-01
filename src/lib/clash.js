@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const net = require('net');
 const http = require('http');
+const { execFile } = require('child_process');
 const YAML = require('yaml');
 const { domainToASCII } = require('url');
 
@@ -19,6 +20,9 @@ const BACKUP_RUNTIME = path.join(BACKUP_DIR, 'clash-verge.orig.yaml');
 const BACKUP_MERGE = path.join(BACKUP_DIR, 'Merge.orig.yaml');
 
 const MERGE_HEADER = '# Managed by ProxySwitch - rules are generated automatically by the ProxySwitch app.\n';
+
+// Windows 系统代理注册表位置（测试时可用 PROXYSWITCH_INET_KEY 指向临时键，避免改动真实系统设置）
+const INET_KEY = process.env.PROXYSWITCH_INET_KEY || 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings';
 
 // 「国内直连 + 豁免」模式使用的大陆直连规则：局域网、大陆可直连的域名（GEOSITE）和解析到大陆 IP 的地址直连
 const CN_DIRECT_RULES = [
@@ -506,6 +510,95 @@ async function patchMode(mode) {
   await apiRequest('PATCH', '/configs', { mode });
 }
 
+// ==================== Windows 系统代理：未开代理软件时自动恢复直连 ====================
+
+function regExe() {
+  return process.env.SystemRoot ? path.join(process.env.SystemRoot, 'System32', 'reg.exe') : 'reg.exe';
+}
+
+function powershellExe() {
+  return process.env.SystemRoot ? path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe') : 'powershell.exe';
+}
+
+function getMixedPort() {
+  for (const file of [CONFIG_FILE, RUNTIME_FILE]) {
+    try {
+      const doc = YAML.parse(fs.readFileSync(file, 'utf8')) || {};
+      const port = Number(doc['mixed-port']);
+      if (Number.isInteger(port) && port > 0) return port;
+    } catch (e) {}
+  }
+  return 7897;
+}
+
+function isClashProxyServer(server, port) {
+  const s = String(server || '').toLowerCase();
+  if (!s) return false;
+  for (const host of ['127.0.0.1', 'localhost', '[::1]']) {
+    const needle = host + ':' + port;
+    let idx = s.indexOf(needle);
+    while (idx !== -1) {
+      const after = s.charAt(idx + needle.length);
+      if (!after || /[;,/\s]/.test(after)) return true;
+      idx = s.indexOf(needle, idx + needle.length);
+    }
+  }
+  return false;
+}
+
+function readSystemProxy() {
+  return new Promise((resolve) => {
+    execFile(regExe(), ['query', INET_KEY], { windowsHide: true, timeout: 5000 }, (err, stdout) => {
+      if (err) return resolve(null);
+      const out = { enable: 0, server: '', override: '' };
+      const lines = String(stdout || '').split(/\r?\n/);
+      for (const line of lines) {
+        const m = /^\s*(ProxyEnable|ProxyServer|ProxyOverride)\s+REG_\w+\s+(.*)$/.exec(line);
+        if (!m) continue;
+        const value = m[2].trim();
+        if (m[1] === 'ProxyEnable') out.enable = /^0x[1-9a-f]/i.test(value) ? 1 : 0;
+        else if (m[1] === 'ProxyServer') out.server = value;
+        else if (m[1] === 'ProxyOverride') out.override = value;
+      }
+      resolve(out);
+    });
+  });
+}
+
+function readVergeEnableSystemProxy() {
+  try {
+    const doc = YAML.parse(fs.readFileSync(path.join(CLASH_DIR, 'verge.yaml'), 'utf8')) || {};
+    return doc.enable_system_proxy !== false;
+  } catch (e) {
+    return true;
+  }
+}
+
+function refreshWinInet() {
+  return new Promise((resolve) => {
+    const script = "$sig = '[DllImport(\"wininet.dll\", SetLastError=true)] public static extern bool InternetSetOption(IntPtr h, int opt, IntPtr buf, int len);'; $t = Add-Type -MemberDefinition $sig -Name WinInetRefresh -Namespace ProxySwitch -PassThru; [void]$t::InternetSetOption([IntPtr]::Zero, 39, [IntPtr]::Zero, 0); [void]$t::InternetSetOption([IntPtr]::Zero, 37, [IntPtr]::Zero, 0)";
+    execFile(powershellExe(), ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, timeout: 15000 }, (err) => resolve(!err));
+  });
+}
+
+function regAdd(valueName, type, data) {
+  return new Promise((resolve) => {
+    execFile(regExe(), ['add', INET_KEY, '/v', valueName, '/t', type, '/d', String(data), '/f'], { windowsHide: true, timeout: 5000 }, (err) => resolve(!err));
+  });
+}
+
+async function setSystemProxyEnabled(enabled, saved) {
+  if (enabled) {
+    if (saved && saved.server) await regAdd('ProxyServer', 'REG_SZ', saved.server);
+    const ok = await regAdd('ProxyEnable', 'REG_DWORD', 1);
+    if (ok) await refreshWinInet();
+    return ok;
+  }
+  const ok = await regAdd('ProxyEnable', 'REG_DWORD', 0);
+  if (ok) await refreshWinInet();
+  return ok;
+}
+
 module.exports = {
   CLASH_DIR,
   MERGE_FILE,
@@ -514,6 +607,11 @@ module.exports = {
   OUR_RUNTIME_FILE,
   BACKUP_DIR,
   CN_DIRECT_RULES,
+  getMixedPort,
+  isClashProxyServer,
+  readSystemProxy,
+  readVergeEnableSystemProxy,
+  setSystemProxyEnabled,
   clashDirExists,
   apiRequest,
   getStatus,

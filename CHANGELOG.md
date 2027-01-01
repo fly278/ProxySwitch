@@ -4,6 +4,19 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [v1.1.1] - 2027-01-01
+
+新增「防断网保护」：没开 Clash Verge（比如关机前没退出、异常退出）时自动关闭失效的系统代理，软件和网站直接联网不受影响。
+
+### 新增
+- 防断网保护：Clash Verge 未运行（或核心未启动）但 Windows 系统代理仍指向 Clash 本地端口（如 `127.0.0.1:7897`）时，自动关闭失效的系统代理并刷新 WinINet 设置，恢复直连上网；其他代理软件（端口不匹配）的系统代理不会被改动
+- Clash Verge 重新启动后自动恢复：Clash Verge 自己恢复系统代理时清除标记；若等待约 5 秒后仍未恢复且 Clash Verge 开启了系统代理，由 ProxySwitch 按之前保存的地址恢复
+- 界面提示：防断网保护生效时，标题栏显示黄色「已切回直连」，侧边栏显示「Clash Verge 未运行 · 已自动关闭失效的系统代理，可正常直连上网」，并弹出一次提示
+- README 新增常见问题「电脑关机 / 重启后，没开 Clash Verge 时上不了网怎么办？」
+
+### 说明
+- 建议同时开启侧边栏「开机自启（后台常驻）」，这样开机后即使还没打开 Clash Verge，ProxySwitch 也会自动处理残留的系统代理，直接联网
+
 ## [v1.1.0] - 2026-12-31
 
 新增「国内直连 + 豁免」路由模式：大陆可直连的软件和网站直连，其余全部走代理，不用再单独写 Clash Verge 扩展脚本。
@@ -69,6 +82,7 @@
 - 规则写入 Clash Verge 全局扩展配置，换订阅不失效；每 2.5 秒自检并自动修复
 - 浅色 / 深色 / 跟随系统主题，简体中文 / English
 
+[v1.1.1]: https://github.com/fly278/ProxySwitch/releases/tag/v1.1.1
 [v1.1.0]: https://github.com/fly278/ProxySwitch/releases/tag/v1.1.0
 [v1.0.2]: https://github.com/fly278/ProxySwitch/releases/tag/v1.0.2
 [v1.0.1]: https://github.com/fly278/ProxySwitch/releases/tag/v1.0.1

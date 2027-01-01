@@ -13,18 +13,20 @@ const captureDir = process.env.PROXYSWITCH_CAPTURE || '';
 const isCapture = !!captureDir;
 const e2eDir = process.env.PROXYSWITCH_E2E || '';
 const isE2E = !!e2eDir;
-const demoStatus = process.env.PROXYSWITCH_DEMO_STATUS === '1';
+const demoStatus = process.env.PROXYSWITCH_DEMO_STATUS === '1' || process.env.PROXYSWITCH_DEMO_STATUS === 'guard';
 
 function demoStatusObj() {
   const s = store.get();
+  const guard = process.env.PROXYSWITCH_DEMO_STATUS === 'guard';
   return {
-    running: true,
-    mode: 'rule',
-    tun: true,
+    running: !guard,
+    mode: guard ? 'unknown' : 'rule',
+    tun: !guard,
     routingMode: clash.routingModeOf(s),
     hasExemptions: true,
-    rulesOk: true,
-    applied: true,
+    rulesOk: !guard,
+    applied: !guard,
+    autoDisabledProxy: guard,
     clashDir: true,
     lastApplied: Date.now(),
     exemptCount: (s.exemptApps || []).length,

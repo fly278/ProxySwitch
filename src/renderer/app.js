@@ -121,8 +121,13 @@ function renderTitleStatus() {
   const routingMode = routingModeOf(st.routingMode || S.data.routingMode);
   const wantsRule = st.hasExemptions || routingMode !== 'global';
   if (!st.running) {
-    pill.classList.add('err');
-    label.textContent = t('status.notRunning');
+    if (st.autoDisabledProxy) {
+      pill.classList.add('warn');
+      label.textContent = t('status.directFallback');
+    } else {
+      pill.classList.add('err');
+      label.textContent = t('status.notRunning');
+    }
   } else if (wantsRule && st.applied) {
     pill.classList.add('ok');
     label.textContent = st.hasExemptions
@@ -175,9 +180,9 @@ function renderSidebar() {
     return;
   }
   if (!st.running) {
-    dot.classList.add('err');
+    dot.classList.add(st.autoDisabledProxy ? 'warn' : 'err');
     stateText.textContent = t('status.notRunning');
-    meta.textContent = t('status.notRunningHint');
+    meta.textContent = st.autoDisabledProxy ? t('status.proxyGuardActive') : t('status.notRunningHint');
   } else {
     dot.classList.add('ok');
     stateText.textContent = t('status.running');
@@ -477,7 +482,9 @@ function bindEvents() {
 
   if (window.api && window.api.onStatus) {
     window.api.onStatus((status) => {
+      const wasGuard = !!(S.status && S.status.autoDisabledProxy);
       S.status = status;
+      if (status && status.autoDisabledProxy && !wasGuard) toast(t('toast.proxyGuard'), 'info');
       renderTitleStatus();
       renderSidebar();
     });
